@@ -54,6 +54,15 @@ test('teclado físico da realista passa pelo keyup dela, bipe incluído', () => 
   assert.equal(v.teclar(97), null);
 });
 
+test('na realista, Shift+8 é vezes, e não 8', async () => {
+  const a = new Aparelho({ buscar: async (f) => ler(f).toString() });
+  await a.trocar('realista');
+  for (const t of [{ key: '3', keyCode: 51 }, { key: '*', keyCode: 56, shiftKey: true }, { key: '4', keyCode: 52 }, { key: 'Enter', keyCode: 13 }]) a.teclado(t);
+  assert.equal(a.visor.texto, '12');
+  assert.equal(a.teclado({ key: '(', keyCode: 57, shiftKey: true }), false);
+  assert.equal(a.visor.texto, '12');
+});
+
 test('o verso sabe onde mora cada função, e as versões não se misturam nem vazam', () => {
   const o = ligar('original'), codigo = o.codigo.split('\n'), { linhas, funcao } = o.apertar('7');
   assert.equal(funcao, 'num7');
