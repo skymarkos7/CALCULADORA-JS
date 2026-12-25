@@ -148,7 +148,7 @@ let luz = 1, alvo = 1, varredura = 0, pedido = 0, antes = 0, congelado = false;
 const mao = { x: 0, y: 0, forca: 0 }; // a mão que tapa a célula solar
 function quadro(agora) {
   pedido = 0;
-  const dt = antes ? Math.min(0.1, (agora - antes) / 1000) : 0.016; antes = agora;
+  const dt = antes ? Math.max(0, (agora - antes) / 1000) : 0.016; antes = agora; // tempo de verdade: em máquina lenta o visor pula quadros, mas não demora mais
   if (congelado) return;
   luz += (alvo - luz) * (1 - Math.exp(-dt / 0.2)); if (Math.abs(alvo - luz) < 0.01) luz = alvo;
   varredura = Math.max(0, varredura - dt * 2.1);
