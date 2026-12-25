@@ -2,9 +2,12 @@
 //
 //   pintarVisor(ctx, largura, altura, aparelho.visor, { tipo: 'cristal', luz: 1, varredura: 0 })
 //
+// O número grande tem sete traços por algarismo; a conta e os avisos saem em pontinhos (veja pontos.js).
 // tipo 'cinza' é o das duas primeiras versões (algarismo branco em Times); 'cristal' é cristal líquido de verdade:
 // cada algarismo tem sete traços, e os apagados ficam de leve no fundo, como no visor de plástico.
 // luz (0 a 1) é a célula solar; varredura (0 a 1) acende todos os traços ao ligar.
+
+import { escrever, largura, ponto } from './pontos.js';
 
 //   aaa
 //  f   b
@@ -40,9 +43,8 @@ function casas(texto) {
 function algarismos(ctx, texto, x, y, w, h, tinta, fundo, minimo) {
   const cs = casas(texto);
   if (!cs) { // "MCMXCIV", "sim"
-    ctx.fillStyle = tinta; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-    let t = h; do ctx.font = `600 ${t}px ui-monospace, Menlo, Consolas, monospace`; while (ctx.measureText(texto).width > w && (t *= 0.92) > 6);
-    ctx.fillText(texto, x + w, y + h * 0.9);
+    let p = h / 8.5; while (largura(texto, ponto(ctx, p)) > w && p > h / 30) p *= 0.92;
+    escrever(ctx, texto, x + w, y + h * 0.95, p, tinta, 'right');
     return;
   }
   const n = Math.max(minimo, cs.length), passo = w / n, larg = passo * 0.72, alt = Math.min(h, larg * 1.95), e = larg * 0.2;
@@ -80,33 +82,31 @@ export function pintarVisor(ctx, L, A, v, { tipo = 'cristal', luz = 1, varredura
   const M = L * 0.035;
   if (v.angulo === null) return void algarismos(ctx, v.texto, M, A * 0.14, L - 2 * M, A * 0.72, tinta, fraco, 8); // realista: só os algarismos
 
-  const letra = (t, px, x, y, c = forte, lado = 'left', peso = 500) => { ctx.font = `${peso} ${px}px ui-monospace, Menlo, Consolas, monospace`; ctx.fillStyle = c; ctx.textAlign = lado; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x, y); };
   if (v.grafico) {
     const { pontos, colunas, linhas, x0, x1 } = v.grafico, px = L / colunas, py = A / linhas;
     pontos.forEach((q, i) => { if (q) { ctx.fillStyle = q === 2 ? forte : cor(0.34 * luz); ctx.fillRect((i % colunas) * px, Math.floor(i / colunas) * py, px * 0.88, py * 0.88); } });
-    const etiqueta = (t, px, y) => { // apaga os pontos por baixo, para a letra não brigar com a curva
-      ctx.font = `600 ${px}px ui-monospace, Menlo, Consolas, monospace`;
-      ctx.fillStyle = fundo; ctx.fillRect(0, y - px, M + ctx.measureText(t).width + px * 0.6, px * 1.35);
-      letra(t, px, M, y, forte, 'left', 600);
+    const etiqueta = (t, p, y) => { // apaga os pontos por baixo, para a letra não brigar com a curva
+      p = ponto(ctx, p); ctx.fillStyle = fundo; ctx.fillRect(0, y - 9 * p, M + largura(t, p) + 3 * p, 12 * p);
+      escrever(ctx, t, M, y, p, forte);
     };
-    etiqueta(`y = ${v.expressao}`, A * 0.105, A * 0.13); etiqueta(`x de ${x0} a ${x1}`.replaceAll('-', '−'), A * 0.085, A * 0.955);
+    etiqueta(`y = ${v.expressao}`, A * 0.0125, A * 0.13); etiqueta(`x de ${x0} a ${x1}`.replaceAll('-', '−'), A * 0.0105, A * 0.955);
     return;
   }
   // linha dos avisos
-  const aviso = (t, ligado, x) => letra(t, A * 0.088, x, A * 0.13, ligado ? forte : fraco, 'left', 700);
-  aviso('M', v.memoria, M); aviso('GRAU', v.ligada && v.angulo === 'grau', M + L * 0.07); aviso('RAD', v.ligada && v.angulo === 'rad', M + L * 0.19); aviso('≈', v.aprox, M + L * 0.29);
+  const aviso = (t, ligado, x) => escrever(ctx, t, x, A * 0.125, A * 0.0105, ligado ? forte : fraco);
+  aviso('M', v.memoria, M); aviso('GRAU', v.ligada && v.angulo === 'grau', M + L * 0.06); aviso('RAD', v.ligada && v.angulo === 'rad', M + L * 0.16); aviso('≈', v.aprox, M + L * 0.24);
   // a conta, com o cursor; se não couber, encolhe e depois corre para acompanhar quem digita
-  let px = A * 0.17; const cabe = L - 2 * M;
-  do ctx.font = `500 ${px}px ui-monospace, Menlo, Consolas, monospace`; while (ctx.measureText(v.expressao).width > cabe && (px *= 0.94) > A * 0.11);
-  const um = ctx.measureText('0').width, cur = v.cursor ?? 0, total = v.expressao.length * um, corre = Math.max(0, Math.min(total - cabe, cur * um - cabe * 0.8));
-  ctx.save(); ctx.beginPath(); ctx.rect(M, 0, cabe, A); ctx.clip();
-  letra(v.expressao, px, M - corre, A * 0.33);
-  if (v.cursor !== null) { ctx.fillStyle = forte; ctx.fillRect(M - corre + cur * um + 0.5, A * 0.33 - px * 0.82, Math.max(1.5, px * 0.09), px); }
+  let p = ponto(ctx, A * 0.0205); const cabe = L - 2 * M;
+  for (const menor of [0.0165, 0.0135]) if (largura(v.expressao, p) > cabe) p = ponto(ctx, A * menor);
+  const cur = v.cursor ?? 0, corre = Math.max(0, Math.min(largura(v.expressao, p) + p - cabe, cur * 6 * p - cabe * 0.8)), base = A * 0.325;
+  ctx.save(); ctx.beginPath(); ctx.rect(M - p, 0, cabe + 2 * p, A); ctx.clip();
+  escrever(ctx, v.expressao, M - corre, base, p, forte);
+  if (v.cursor !== null) { ctx.fillStyle = forte; ctx.fillRect(M - corre + (cur * 6 - 1) * p, base - 8 * p, Math.max(p * 0.7, 1), 9 * p); }
   ctx.restore();
   // o resultado; unidade e expoente dividem a largura com ele
   let direita = L - M;
-  if (v.unidade) { let u = A * 0.15; do ctx.font = `600 ${u}px ui-monospace, Menlo, Consolas, monospace`; while (ctx.measureText(v.unidade).width > L * 0.26 && (u *= 0.93) > 6); const lu = ctx.measureText(v.unidade).width; letra(v.unidade, u, direita, A * 0.8, forte, 'right', 600); direita -= lu + L * 0.02; }
-  if (v.expoente !== null) { const lar = L * 0.13; algarismos(ctx, String(v.expoente).replace('-', '−'), direita - lar, A * 0.42, lar, A * 0.17, tinta, 'transparent', 1); letra('×10', A * 0.1, direita - lar - L * 0.005, A * 0.8, forte, 'right', 600); direita -= lar + L * 0.085; }
+  if (v.unidade) { let u = A * 0.021; while (largura(v.unidade, ponto(ctx, u)) > L * 0.26 && u > A * 0.009) u *= 0.9; escrever(ctx, v.unidade, direita, A * 0.81, u, forte, 'right'); direita -= largura(v.unidade, ponto(ctx, u)) + L * 0.022; }
+  if (v.expoente !== null) { const n = String(v.expoente).replace('-', '−'), lar = L * 0.045 * n.length; algarismos(ctx, n, direita - lar, A * 0.41, lar, A * 0.2, tinta, 'transparent', 1); escrever(ctx, '×10', direita - lar - L * 0.004, A * 0.81, A * 0.0125, forte, 'right'); direita -= lar + L * 0.075; }
   algarismos(ctx, v.texto, M, A * 0.41, direita - M, A * 0.4, tinta, fraco, v.unidade || v.expoente !== null ? 9 : 12);
-  if (v.detalhe) { let d = A * 0.1; do ctx.font = `500 ${d}px ui-monospace, Menlo, Consolas, monospace`; while (ctx.measureText(v.detalhe).width > cabe && (d *= 0.94) > 6); letra(v.detalhe, d, L - M, A * 0.95, forte, 'right'); }
+  if (v.detalhe) { let d = A * 0.0125; while (largura(v.detalhe, ponto(ctx, d)) > cabe && d > A * 0.006) d *= 0.9; escrever(ctx, v.detalhe, L - M, A * 0.955, d, forte, 'right'); }
 }

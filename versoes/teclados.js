@@ -26,17 +26,16 @@ const realista = [
 ].map(tecla);
 
 const n = (id, col, lin) => [id, id, 'cinza', col, lin];
+const f = (id, rotulo, col, lin, voz) => [id, rotulo, 'clara', col, lin, 1, 1, voz]; // função: da cor do corpo, para não disputar com os números
+// As linhas 0 a 3 são as funções e as linhas 4 a 7 são os números. Em pé, um bloco fica em cima do outro; deitada, lado a lado.
 const definitiva = [
   ['on', 'ON/CE', 'turquesa', 0, 0, 1, 1, 'ligar, ou apagar o último número'], ['mrc', 'MRC', 'amarela', 1, 0, 1, 1, 'usar a memória; duas vezes, zerar'],
-  ['m-', 'M−', 'amarela', 2, 0, 1, 1, 'tirar da memória'], ['m+', 'M+', 'amarela', 3, 0, 1, 1, 'somar na memória'], ['off', 'OFF', 'preta', 4, 0, 1, 1, 'desligar'],
-  ['sen', 'sen', 'preta', 0, 1, 1, 1, 'seno'], ['cos', 'cos', 'preta', 1, 1, 1, 1, 'cosseno'], ['tan', 'tan', 'preta', 2, 1, 1, 1, 'tangente'],
-  ['ln', 'ln', 'preta', 3, 1, 1, 1, 'logaritmo natural'], ['log', 'log', 'preta', 4, 1, 1, 1, 'logaritmo na base 10'],
-  ['x', 'x', 'preta', 0, 2, 1, 1, 'x, desenha o gráfico'], ['pi', 'π', 'preta', 1, 2, 1, 1, 'pi'], ['raiz', '√', 'preta', 2, 2, 1, 1, 'raiz quadrada'],
-  ['^', 'xʸ', 'preta', 3, 2, 1, 1, 'elevado a'], ['!', 'n!', 'preta', 4, 2, 1, 1, 'fatorial'],
-  ['(', '(', 'preta', 0, 3, 1, 1, 'abre parêntese'], [')', ')', 'preta', 1, 3, 1, 1, 'fecha parêntese'], ['%', '%', 'preta', 2, 3, 1, 1, 'por cento'],
-  ['apaga', '⌫', 'preta', 3, 3, 1, 1, 'apagar'], ['ac', 'AC', 'vermelho', 4, 3, 1, 1, 'limpar tudo'],
-  n('7', 0, 4), n('8', 1, 4), n('9', 2, 4), ['/', '÷', 'laranja', 3, 4, 1, 1, 'dividir'], ['desfazer', '↶', 'preta', 4, 4, 1, 1, 'desfazer'],
-  n('4', 0, 5), n('5', 1, 5), n('6', 2, 5), ['*', '×', 'laranja', 3, 5, 1, 1, 'multiplicar'], ['angulo', 'G/R', 'preta', 4, 5, 1, 1, 'trocar entre grau e radiano'],
+  ['m-', 'M−', 'amarela', 2, 0, 1, 1, 'tirar da memória'], ['m+', 'M+', 'amarela', 3, 0, 1, 1, 'somar na memória'], f('off', 'OFF', 4, 0, 'desligar'),
+  f('sen', 'sen', 0, 1, 'seno'), f('cos', 'cos', 1, 1, 'cosseno'), f('tan', 'tan', 2, 1, 'tangente'), f('ln', 'ln', 3, 1, 'logaritmo natural'), f('log', 'log', 4, 1, 'logaritmo na base 10'),
+  f('x', 'x', 0, 2, 'x, desenha o gráfico'), f('pi', 'π', 1, 2, 'pi'), f('raiz', '√', 2, 2, 'raiz quadrada'), f('^', 'xʸ', 3, 2, 'elevado a'), f('!', 'n!', 4, 2, 'fatorial'),
+  f('(', '(', 0, 3, 'abre parêntese'), f(')', ')', 1, 3, 'fecha parêntese'), f('%', '%', 2, 3, 'por cento'), f('desfazer', '↶', 3, 3, 'desfazer'), f('angulo', 'G/R', 4, 3, 'trocar entre grau e radiano'),
+  n('7', 0, 4), n('8', 1, 4), n('9', 2, 4), ['/', '÷', 'laranja', 3, 4, 1, 1, 'dividir'], f('apaga', '⌫', 4, 4, 'apagar'),
+  n('4', 0, 5), n('5', 1, 5), n('6', 2, 5), ['*', '×', 'laranja', 3, 5, 1, 1, 'multiplicar'], ['ac', 'AC', 'vermelho', 4, 5, 1, 1, 'limpar tudo'],
   n('1', 0, 6), n('2', 1, 6), n('3', 2, 6), ['-', '−', 'laranja', 3, 6, 1, 1, 'subtrair'], ['=', '=', 'turquesa', 4, 6, 1, 2, 'igual'],
   n('0', 0, 7), [',', ',', 'cinza', 1, 7, 1, 1, 'vírgula'], ['sinal', '±', 'cinza', 2, 7, 1, 1, 'trocar o sinal'], ['+', '+', 'laranja', 3, 7, 1, 1, 'somar'],
 ].map(tecla);

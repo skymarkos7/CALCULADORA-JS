@@ -1,59 +1,71 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="espera">
 <head>
   <meta charset="utf-8">
   <title>Calculadora</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Calculadora com conta exata, fita que se refaz quando você muda um número, conversões, datas e gráfico. Feita em JavaScript puro, desde 2017.">
   <meta name="theme-color" content="#3f6468">
-  <link rel="icon" href="origem/original/img/calculator.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/icone-192.png">
+  <link rel="preload" href="fontes/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tela/estilo.css">
   <script type="module" src="tela/pagina.js"></script>
 </head>
 <body data-versao="definitiva">
-  <main>
+  <main id="palco">
     <h1 class="so-leitor">Calculadora</h1>
+    <canvas id="cena" aria-hidden="true"></canvas>
 
-    <section id="corpo" aria-label="Calculadora">
-      <div class="topo">
-        <div id="solar" title="Célula solar: cubra para ver o visor apagar"><i></i><i></i><i></i><i></i></div>
-        <p class="marca">Calculadora<span>desde 2017</span></p>
-      </div>
+    <section id="corpo" class="plano" aria-label="Calculadora">
+      <p id="marca" aria-hidden="true"></p>
+      <div id="solar" title="Célula solar: cubra e o visor apaga"></div>
       <div id="vidro">
         <canvas id="visor" aria-hidden="true"></canvas>
         <input id="entrada" type="text" aria-label="Digite ou cole uma conta" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </div>
       <fieldset id="chave"><legend class="so-leitor">Versão da calculadora</legend></fieldset>
-      <div id="teclas" role="group" aria-label="Teclas"></div>
     </section>
+    <div id="teclas" class="plano" role="group" aria-label="Teclas"></div>
 
-    <section id="papel" aria-label="Fita e código">
-      <button id="puxar" type="button" aria-expanded="false" aria-controls="folha">Abrir a fita</button>
-      <div id="folha">
-        <div id="fita">
-          <ol id="linhas"></ol>
-          <div id="vazia">
-            <p>Cada conta sai impressa aqui. Mude um número no meio e tudo que vem abaixo se refaz.</p>
-            <p>Também dá para escrever a conta:</p>
-            <ul id="exemplos"></ul>
-          </div>
-          <p id="aviso" role="status"></p>
-          <div id="acoes">
-            <button type="button" data-faz="resultado">Copiar resultado</button>
-            <button type="button" data-faz="fita">Copiar fita</button>
-            <button type="button" data-faz="link">Copiar link</button>
-            <button type="button" data-faz="rasgar">Rasgar</button>
-          </div>
-          <details id="rasgadas"><summary></summary><ul></ul></details>
-        </div>
-        <div id="verso">
-          <p id="arquivo"></p>
-          <dl id="variaveis"></dl>
-          <pre id="codigo" tabindex="0" aria-label="Código desta versão"></pre>
-          <ul id="manias"></ul>
+    <section id="papel" class="plano" aria-label="Fita de papel">
+      <div id="folha" tabindex="-1">
+        <ol id="linhas"></ol>
+        <div id="vazia">
+          <p>Cada conta sai impressa aqui. Mude um número no meio e tudo que vem abaixo se refaz.</p>
+          <p>Também dá para escrever a conta:</p>
+          <ul id="exemplos"></ul>
         </div>
       </div>
+      <button id="puxar" type="button" aria-expanded="false" aria-controls="folha" aria-label="Abrir a fita"></button>
     </section>
+
+    <section id="verso" class="plano" aria-label="Verso da calculadora" hidden>
+      <div id="etiqueta">
+        <p><b>Calculadora</b> desde 2017</p>
+        <p>Escreva a conta no teclado, ou toque numa destas:</p>
+        <ul id="cola"></ul>
+        <p>Definitiva, v3.0. Marcos Lourenço de Souza</p>
+      </div>
+      <div id="porao">
+        <p id="arquivo"></p>
+        <pre id="codigo" tabindex="0" aria-label="Código desta versão"></pre>
+        <dl id="variaveis"></dl>
+        <ul id="manias"></ul>
+      </div>
+    </section>
+
+    <div id="acoes">
+      <button type="button" data-faz="resultado">Copiar resultado</button>
+      <button type="button" data-faz="fita">Copiar fita</button>
+      <button type="button" data-faz="link">Copiar link</button>
+      <button type="button" data-faz="rasgar">Rasgar a fita</button>
+      <details id="rasgadas"><summary></summary><ul></ul></details>
+      <button type="button" data-faz="fechar">Fechar</button>
+      <p id="aviso" role="status"></p>
+    </div>
+    <button id="virar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5M15 13.5 12 17l3 3.5"/></svg><span></span></button>
     <p id="anuncio" class="so-leitor" role="status"></p>
     <noscript><p>A calculadora é feita em JavaScript, e ele está desligado neste navegador. Ligue para usar.</p></noscript>
   </main>

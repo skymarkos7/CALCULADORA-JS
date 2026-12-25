@@ -1,90 +1,169 @@
-// A página em CSS. Ela não faz conta nenhuma: só liga os botões e o papel ao Aparelho.
+// A página. Ela não faz conta nenhuma: liga o Aparelho, que sabe calcular, ao que se vê e se aperta.
+//
+// Os botões são HTML de verdade (leitor de tela, Tab e vários dedos funcionam). Com WebGL eles ficam transparentes e
+// deitados em cima do objeto em 3D, na mesma perspectiva; sem WebGL, o CSS pinta neles a mesma máquina. Os dois casos
+// usam a mesma planta, em milímetros (versoes/planta.js).
 
 import { Aparelho } from '../versoes/aparelho.js';
+import { escala, FOLGA, planta } from '../versoes/planta.js';
 import { VERSOES } from '../versoes/teclados.js';
 import { pintarVisor } from '../visor/visor.js';
 import { som } from './som.js';
 
-const $ = (s) => document.querySelector(s);
+const $ = (s) => document.querySelector(s), limita = (v, a, b) => Math.min(b, Math.max(a, v)), espera = (ms) => new Promise((f) => setTimeout(f, ms));
 const cria = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+const html = document.documentElement, [palco, corpo, teclas, papel, verso, folha, acoes, puxar, botaoVirar] = ['#palco', '#corpo', '#teclas', '#papel', '#verso', '#folha', '#acoes', '#puxar', '#virar'].map($);
+const movimento = matchMedia('(prefers-reduced-motion: reduce)'), ORDEM = Object.keys(VERSOES);
 let caixa = null;
 try { caixa = localStorage; } catch { /* navegador sem armazenamento: funciona, só não lembra */ }
 const aparelho = new Aparelho({ armazem: caixa }), maquina = aparelho.maquina;
 globalThis.aparelho = aparelho; // para brincar pelo console
 
-// ------------------------------------------------------------ teclas
-const icone = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const ROTULOS = { '^': '<span>x<sup>y</sup></span>', on: '<span class="once"><b>ON</b><b>CE</b></span>', apaga: icone('M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6'), desfazer: icone('M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3') };
-const botoes = new Map(), dedos = new Map();
+let p = null, objeto = null, k = 5; // a planta em uso, o objeto 3D (se houver) e quantos pixels vale um milímetro
+let virada = false, aberta = false, ocupada = false;
 
-function montarTeclas() {
-  const { colunas, teclas } = aparelho.dados;
+// ------------------------------------------------------------ onde fica cada coisa
+const plantas = new Map();
+function medir() {
+  const w = palco.clientWidth, h = palco.clientHeight, v = aparelho.versao, mao = w < 700 && w < h * 1.15, nova = v === 'definitiva', baixa = h < 500;
+  const altura = mao && nova ? Math.round(limita((h - 122) / ((w - 14) / 92), 152, 184)) : 0, nome = `${v} ${mao} ${altura}`;
+  if (!plantas.has(nome)) plantas.set(nome, planta(v, { deitada: !mao, altura }));
+  p = plantas.get(nome);
+  html.toggleAttribute('data-mao', mao);
+  const m = { w, h, lado: mao ? 7 : Math.max(16, w * 0.03) };
+  if (nova) Object.assign(m, mao ? { base: 10, topo: Math.max(30, h - 10 - p.A * ((w - 14) / p.L)) } : { base: baixa ? 10 : 60, topo: baixa ? 34 : h * 0.265 });
+  else Object.assign(m, mao ? { base: 16, topo: 62, lado: 14 } : { base: baixa ? 12 : 64, topo: baixa ? 12 : 40, lado: w * 0.06 });
+  if (mao && nova && aberta) m.desce = h * 0.52;
+  return m;
+}
+/** Sem 3D, os mesmos planos em CSS simples: a máquina vista de cima. */
+function planosCss(m) {
+  const kc = Math.min((m.w - 2 * m.lado) / p.L, (m.h - m.topo - m.base) / p.A), x = (m.w - p.L * kc) / 2, y = (p.papel ? m.h - m.base - p.A * kc : m.topo + (m.h - m.topo - m.base - p.A * kc) / 2) + (m.desce ?? 0), vai = (a, b) => `translate(${a.toFixed(2)}px, ${b.toFixed(2)}px)`;
+  const r = { k: kc, corpo: vai(x, y), teclas: vai(x, y), verso: { k: kc, w: p.etiqueta.w, h: p.etiqueta.h, m: vai(x + (p.etiqueta.x - p.etiqueta.w / 2) * kc, y + (p.etiqueta.y - p.etiqueta.h / 2) * kc) } };
+  if (p.papel) {
+    const px = x + (p.fenda.x - p.papel / 2) * kc, py = y + p.fenda.y * kc, max = (py - 12) / kc, alvo = Math.min(max, papelMm);
+    r.papel = { k: kc, w: p.papel, h: alvo, max, m: vai(px, py - alvo * kc) }; r.fita = { x0: px, x1: px + p.papel * kc, y0: py - max * kc, y1: py, chao: y };
+  }
+  return r;
+}
+let medidas = null, papelMm = 0, planos = null;
+/** Deita cada pedaço de HTML sobre a sua face da máquina. */
+function assentar() {
+  if (ocupada) return;
+  planos = objeto ? objeto.planos() : planosCss(medidas);
+  k = planos.k;
+  const poe = (e, q, w, h, m) => { e.style.setProperty('--k', `${q}px`); e.style.width = `${w * q}px`; e.style.height = `${h * q}px`; e.style.transform = m; };
+  poe(corpo, k, p.L, p.A, planos.corpo); poe(teclas, k, p.L, p.A, planos.teclas); poe(verso, planos.verso.k, planos.verso.w, planos.verso.h, planos.verso.m);
+  papel.hidden = !p.papel || virada;
+  if (planos.papel) {
+    const { k: q, w, h, m } = planos.papel, f = planos.fita;
+    poe(papel, q, w, h, m);
+    acoes.style.setProperty('--x', `${f.x0.toFixed(1)}px`); acoes.style.setProperty('--y', `${f.chao.toFixed(1)}px`);
+  }
+}
+/** Mede a tela de novo e arruma tudo no lugar, sem animação. */
+function arrumar() {
+  const antes = p;
+  medidas = medir();
+  if (p !== antes) montar();
+  objeto?.arrumar(p, medidas);
+  assentar(); esticar(); redesenhar();
+}
+
+// ------------------------------------------------------------ montar os botões
+const mm = (e, q, sobra = 0) => { e.hidden = !q; if (q) for (const [n, v] of Object.entries({ left: q.x - q.w / 2 - sobra, top: q.y - q.h / 2 - sobra, width: q.w + 2 * sobra, height: q.h + 2 * sobra })) e.style[n] = `calc(var(--k) * ${v.toFixed(3)})`; };
+const icone = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ROTULOS = { '^': '<i>x<sup>y</sup></i>', on: '<i class="once"><b>ON</b><b>CE</b></i>', apaga: icone('M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6'), desfazer: icone('M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3') };
+const botoes = new Map(), dedos = new Map(), visor = $('#visor');
+
+function montar() {
+  const { vidro: v, lcd, chave: c, marca } = p, nova = p.versao === 'definitiva';
+  document.body.dataset.versao = p.versao; document.body.toggleAttribute('data-deitada', p.deitada);
+  corpo.style.setProperty('--r', p.raio);
+  mm($('#vidro'), v); $('#vidro').style.setProperty('--r', v.r); mm($('#solar'), p.solar);
+  mm(visor, { ...lcd, x: lcd.x - v.x + v.w / 2, y: lcd.y - v.y + v.h / 2 });
+  const cima = p.rotulo - 4.2, baixo = c.y + c.h / 2 + 1; // a área de toque da chave vai do nome da versão até o trilho
+  mm($('#chave'), { x: c.x, y: (cima + baixo) / 2, w: c.w, h: baixo - cima }); $('#chave').style.setProperty('--h', c.h);
+  $('#marca').hidden = !marca;
+  if (marca) {
+    const { x, y, corpo: t, linhas } = marca, e = $('#marca'), realista = p.versao === 'realista';
+    e.replaceChildren(realista ? 'Realista' : 'Calculadora', linhas === 2 ? cria('br') : ' ', cria('small', { textContent: realista ? 'v2.0, 2023' : 'desde 2017' }));
+    e.style.cssText = `top: calc(var(--k) * ${y - t * 0.95}); font-size: calc(var(--k) * ${t}); ${linhas === 2 && !realista ? `left: calc(var(--k) * ${x})` : `right: calc(var(--k) * ${p.L - x}); text-align: right`}`;
+  }
   botoes.clear();
-  $('#teclas').style.gridTemplateColumns = `repeat(${colunas}, minmax(0, 1fr))`;
-  $('#teclas').replaceChildren(...teclas.map((t) => {
-    const b = cria('button', { type: 'button', className: `tecla ${t.cor}`, ariaLabel: t.voz });
-    b.innerHTML = ROTULOS[t.id] ?? t.rotulo;
-    b.dataset.id = t.id;
-    b.style.gridArea = `${t.lin + 1} / ${t.col + 1} / span ${t.alt} / span ${t.larg}`;
-    b.style.setProperty('--i', t.col + t.lin);
+  teclas.replaceChildren(...p.teclas.map((t) => {
+    const b = cria('button', { type: 'button', className: `tecla ${t.cor}`, ariaLabel: t.voz, innerHTML: `<span>${(nova && ROTULOS[t.id]) || (t.id === 'on' ? ROTULOS.on : t.rotulo)}</span>` });
+    b.dataset.id = t.id; mm(b, t, FOLGA); b.style.setProperty('--r', t.r); b.style.setProperty('--e', nova ? escala(t) : 1);
     botoes.set(t.id, b);
     return b;
   }));
 }
+
+// ------------------------------------------------------------ apertar
 // responde quando o dedo encosta, não quando levanta; vários dedos valem ao mesmo tempo
-$('#teclas').addEventListener('pointerdown', (e) => {
+teclas.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('.tecla');
   if (!b || e.button) return;
-  dedos.set(e.pointerId, b);
+  dedos.set(e.pointerId, b.dataset.id);
   aparelho.apertar(b.dataset.id);
   navigator.vibrate?.(8);
 });
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { dedos.get(e.pointerId)?.classList.remove('baixa'); dedos.delete(e.pointerId); });
-$('#teclas').addEventListener('mousedown', (e) => e.preventDefault()); // não rouba o foco: Enter continua sendo "="
-$('#teclas').addEventListener('click', (e) => { const b = e.target.closest('.tecla'); if (b && e.detail === 0) aparelho.apertar(b.dataset.id); }); // teclado e leitor de tela
+const seguras = new Map(); // tecla do teclado físico → tecla da máquina, enquanto a pessoa segura
+const baixar = (id, sim) => { botoes.get(id)?.classList.toggle('baixa', sim); objeto?.apertar(id, sim); };
+const soltar = (id) => { if (![...dedos.values(), ...seguras.values()].includes(id)) baixar(id, false); };
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { const id = dedos.get(e.pointerId); dedos.delete(e.pointerId); if (id) soltar(id); });
+teclas.addEventListener('mousedown', (e) => e.preventDefault()); // não rouba o foco: Enter continua sendo "="
+teclas.addEventListener('click', (e) => { const b = e.target.closest('.tecla'); if (b && e.detail === 0) aparelho.apertar(b.dataset.id); }); // teclado e leitor de tela
 
+let ultimaFisica = null;
 aparelho.aoApertar(({ id }) => {
-  const b = botoes.get(id);
-  b?.classList.add('baixa');
-  setTimeout(() => { if (![...dedos.values()].includes(b)) b?.classList.remove('baixa'); }, 110);
+  baixar(id, true);
+  if (ultimaFisica) seguras.set(ultimaFisica, id);
+  setTimeout(soltar, 95, id);
   som.tocar({ bipe: aparelho.versao === 'realista' });
   if (id === 'on') varrer();
   else if (id === '=') setTimeout(anunciar, 60);
 });
-
-const escrevendo = (e) => e.target.closest?.('#papel input, #papel button, #papel summary');
+const escrevendo = (e) => e.target.closest?.('#papel input');
 addEventListener('keydown', (e) => {
-  if (escrevendo(e) || e.key === 'Tab' || (/^(Enter| )$/.test(e.key) && e.target.closest('button, a')) || (/^Arrow/.test(e.key) && e.target.type === 'radio')) return;
+  if (escrevendo(e) || e.key === 'Tab' || (/^(Enter| )$/.test(e.key) && e.target.closest('button, a, summary')) || (/^(Arrow|Home|End)/.test(e.key) && e.target.closest('#codigo, #chave'))) return;
+  if (e.key === 'Escape' && (virada || aberta)) { if (virada) virar(); else abrir(false); return e.preventDefault(); }
+  ultimaFisica = e.code || e.key;
   if (aparelho.teclado(e)) e.preventDefault();
+  ultimaFisica = null;
 });
+addEventListener('keyup', (e) => { const c = e.code || e.key, id = seguras.get(c); seguras.delete(c); if (id) soltar(id); });
+addEventListener('blur', () => { const ids = [...dedos.values(), ...seguras.values()]; dedos.clear(); seguras.clear(); ids.forEach(soltar); });
 addEventListener('paste', (e) => { if (escrevendo(e) || aparelho.antiga) return; e.preventDefault(); maquina.escrever(e.clipboardData.getData('text')); });
 addEventListener('copy', (e) => { if (escrevendo(e) || String(getSelection())) return; e.preventDefault(); e.clipboardData.setData('text', aparelho.visor.copia); });
 // teclado de celular não manda keydown que preste: lê o que caiu no campo e esvazia
-const entrada = $('#entrada'), engole = () => { if (entrada.value) maquina.escrever(entrada.value); entrada.value = ''; };
+const entrada = $('#entrada'), engole = () => { if (entrada.value && !aparelho.antiga) maquina.escrever(entrada.value); entrada.value = ''; };
 entrada.addEventListener('input', (e) => { if (!e.isComposing) engole(); });
 entrada.addEventListener('compositionend', engole);
 
 // ------------------------------------------------------------ visor
-const tela = $('#visor'), ctx = tela.getContext('2d');
-let luz = 1, alvo = 1, varredura = 0, pedido = 0;
-function quadro() {
+const ctx = visor.getContext('2d');
+let luz = 1, alvo = 1, varredura = 0, pedido = 0, antes = 0, congelado = false;
+const mao = { x: 0, y: 0, forca: 0 }; // a mão que tapa a célula solar
+function quadro(agora) {
   pedido = 0;
-  luz += (alvo - luz) * 0.09;
-  if (Math.abs(alvo - luz) < 0.01) luz = alvo;
-  varredura = Math.max(0, varredura - 0.035);
-  const k = Math.min(2, devicePixelRatio || 1), w = tela.clientWidth, h = tela.clientHeight;
-  if (tela.width !== Math.round(w * k)) tela.width = Math.round(w * k);
-  if (tela.height !== Math.round(h * k)) tela.height = Math.round(h * k);
-  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const dt = antes ? Math.min(0.1, (agora - antes) / 1000) : 0.016; antes = agora;
+  if (congelado) return;
+  luz += (alvo - luz) * (1 - Math.exp(-dt / 0.2)); if (Math.abs(alvo - luz) < 0.01) luz = alvo;
+  varredura = Math.max(0, varredura - dt * 2.1);
+  const mm = objeto ? 5 : k, w = p.lcd.w * mm, h = p.lcd.h * mm, s = (objeto ? 12 : k * Math.min(2, devicePixelRatio || 1)) / mm, W = Math.round(w * s), H = Math.round(h * s);
+  if (visor.width !== W || visor.height !== H) { visor.width = W; visor.height = H; }
+  ctx.setTransform(s, 0, 0, s, 0, 0);
   pintarVisor(ctx, w, h, aparelho.visor, { tipo: aparelho.dados.visor, luz, varredura: Math.min(1, varredura) });
-  if (luz !== alvo || varredura) redesenhar();
+  objeto?.visor(visor);
+  const f = alvo < 1 ? 0.8 : 0;
+  if (f !== mao.forca) { mao.forca += (f - mao.forca) * (movimento.matches ? 1 : 1 - Math.exp(-dt / 0.07)); if (Math.abs(f - mao.forca) < 0.01) mao.forca = f; if (p.solar) objeto?.tapar(mao.x, mao.y, mao.forca); }
+  if (luz !== alvo || varredura || f !== mao.forca) redesenhar(); else antes = 0;
 }
 const redesenhar = () => { pedido ||= requestAnimationFrame(quadro); };
-new ResizeObserver(redesenhar).observe(tela);
-const calmo = matchMedia('(prefers-reduced-motion: reduce)');
-const varrer = () => { if (!calmo.matches && aparelho.dados.visor === 'cristal') { varredura = 1.3; redesenhar(); } };
-const cobrir = (sim) => () => { alvo = sim ? 0.06 : 1; redesenhar(); };
-for (const [t, sim] of [['pointerenter', true], ['pointerdown', true], ['pointerleave', false], ['pointerup', false], ['pointercancel', false]]) $('#solar').addEventListener(t, cobrir(sim));
+const varrer = () => { if (!movimento.matches && aparelho.dados.visor === 'cristal') { varredura = 1.3; redesenhar(); } };
+const solar = $('#solar'), cobrir = (sim) => (e) => { if (p.solar) { mao.x = p.solar.x - p.solar.w / 2 + e.offsetX / k; mao.y = p.solar.y - p.solar.h / 2 + e.offsetY / k; } alvo = sim ? 0.05 : 1; redesenhar(); };
+for (const [t, sim] of [['pointerenter', true], ['pointerdown', true], ['pointerleave', false], ['pointerup', false], ['pointercancel', false]]) solar.addEventListener(t, cobrir(sim));
 
 function anunciar() {
   const v = aparelho.visor;
@@ -101,44 +180,76 @@ function novaLinha(id) {
   conta.onfocus = () => { conta.value = texto(); if (/@\d/.test(conta.value)) aviso('@1 é o resultado da linha 1.'); };
   conta.oninput = () => maquina.editarLinha(id, conta.value);
   conta.onblur = () => { aviso(''); desenharFita(); };
-  conta.onkeydown = nome.onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
+  conta.onkeydown = nome.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.target.blur(); e.stopPropagation(); } };
   nome.onchange = () => { try { maquina.batizarLinha(id, nome.value); aviso(''); } catch (e) { aviso(e.message); nome.value = ''; } };
   r.onclick = () => maquina.usarLinha(id);
   x.onclick = () => maquina.apagarLinha(id);
   return Object.assign(cria('li', {}, cria('span', { className: 'n', textContent: id }), nome, conta, r, x), { nome, conta, r });
 }
+let primeira = true;
 function desenharFita() {
   const { linhas } = maquina.fita, vivos = new Set(linhas.map((l) => l.id));
   for (const [id, li] of itens) if (!vivos.has(id)) { li.remove(); itens.delete(id); }
-  let nova = false;
+  let nova = 0;
   for (const l of linhas) {
     let li = itens.get(l.id);
-    if (!li) { li = novaLinha(l.id); itens.set(l.id, li); nova = true; }
+    if (!li) { li = novaLinha(l.id); itens.set(l.id, li); nova++; }
     const v = maquina.valores.porId.get(l.id), d = v.descricao;
     if (document.activeElement !== li.conta) li.conta.value = maquina.mostrarLinha(l);
     if (document.activeElement !== li.nome) li.nome.value = l.nome;
     li.r.textContent = v.ok ? (d.expoente === null ? `${d.texto}${d.unidade && ` ${d.unidade}`}` : d.copia) : v.erro;
     li.r.classList.toggle('erro', !v.ok);
+    li.r.classList.toggle('devo', v.ok && /^[−-]/.test(d.texto)); // negativo sai em vermelho, como nas de escritório
   }
   if (nova || $('#linhas').children.length !== linhas.length) $('#linhas').replaceChildren(...linhas.map((l) => itens.get(l.id)));
-  if (nova) $('#folha').scrollTop = $('#linhas').offsetHeight;
   $('#vazia').hidden = linhas.length > 0;
-  for (const b of $('#acoes').children) b.hidden = !linhas.length && b.dataset.faz !== 'resultado';
+  esticar();
+  if (nova) {
+    folha.scrollTop = folha.scrollHeight;
+    if (!primeira && !movimento.matches && !objeto?.economia) { // o texto sobe junto com o papel, aos trancos
+      const alto = itens.get(linhas.at(-1).id).offsetHeight;
+      $('#linhas').animate([{ transform: `translateY(${alto}px)` }, { transform: 'none' }], { duration: 380, easing: 'steps(9, end)' });
+    }
+  }
+  primeira = false;
+  for (const b of acoes.querySelectorAll('[data-faz]')) b.hidden = b.dataset.faz === 'fechar' ? !aberta : !linhas.length && b.dataset.faz !== 'resultado';
   const h = maquina.historico;
   $('#rasgadas').hidden = !h.length;
   $('#rasgadas summary').textContent = h.length === 1 ? '1 fita rasgada' : `${h.length} fitas rasgadas`;
-  $('#rasgadas ul').replaceChildren(...h.map((f, i) => cria('li', {}, cria('button', { type: 'button', onclick: () => maquina.recuperar(i),
+  $('#rasgadas ul').replaceChildren(...h.map((f, i) => cria('li', {}, cria('button', { type: 'button', onclick: () => { $('#rasgadas').open = false; maquina.recuperar(i); },
     textContent: `${new Date(f.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${f.fita.linhas.length === 1 ? '1 linha' : `${f.fita.linhas.length} linhas`}` }))));
 }
-$('#exemplos').append(...['10 pol em cm', 'hoje + 45 dias', '1200 em 10x a 2%', 'x² − 3'].map((t) => cria('li', {}, cria('button', { type: 'button', textContent: t, onclick: () => { maquina.apertar('on'); maquina.apertar('ac'); maquina.escrever(t); if (!t.includes('x²')) maquina.apertar('='); } }))));
-$('#acoes').addEventListener('click', async (e) => {
+/** Solta papel suficiente para o que está escrito (ou tudo que cabe na tela). */
+function esticar() {
+  if (!planos?.papel || ocupada || aparelho.antiga) return;
+  const { k: q, max } = planos.papel, conteudo = [...folha.children].reduce((s, e) => s + e.offsetHeight, 0) + 14;
+  papelMm = virada ? 0 : Math.min(max, aberta ? max : conteudo / q);
+  objeto?.fita(papelMm);
+  assentar();
+}
+const EXEMPLOS = ['10 pol em cm', 'hoje + 45 dias', '1200 em 10x a 2%', 'x² − 3'], COLA = { 'Acréscimo': '1200 + 35%', 'Parcelas com juros': '1200 em 10x a 2%', 'Conversão': '10 pol em cm', 'Datas': 'hoje + 45 dias', 'Potência exata': '2^200', 'Gráfico': 'x² − 3' };
+const mostra = (t, titulo) => cria('li', {}, Object.assign(cria('button', { type: 'button' }, ...(titulo ? [cria('small', { textContent: titulo })] : []), t), { onclick: async () => { if (virada) await virar(); maquina.apertar('on'); maquina.apertar('ac'); maquina.escrever(t); if (!t.includes('x²')) maquina.apertar('='); anunciar(); } }));
+$('#exemplos').append(...EXEMPLOS.map((t) => mostra(t))); $('#cola').append(...Object.entries(COLA).map(([titulo, t]) => mostra(t, titulo)));
+acoes.addEventListener('click', async (e) => {
   const faz = e.target.dataset.faz;
   if (!faz) return;
-  if (faz === 'rasgar') return maquina.rasgar();
+  if (faz === 'fechar') return abrir(false);
+  if (faz === 'rasgar') { som.tocar(); await objeto?.rasgar(); papelMm = 0; return maquina.rasgar(); }
   const texto = { resultado: () => aparelho.visor.copia, fita: () => maquina.textoDaFita(), link: () => location.href.split('#')[0] + maquina.link() }[faz]();
   try { await navigator.clipboard.writeText(texto); aviso('Copiado.'); } catch { aviso('O navegador não deixou copiar.'); }
+  setTimeout(aviso, 2500, '');
 });
-$('#puxar').onclick = () => { const aberta = $('#papel').toggleAttribute('data-aberta'); $('#puxar').setAttribute('aria-expanded', aberta); atualizar(); if (aberta && !aparelho.antiga) $('#folha').scrollTop = $('#folha').scrollHeight; };
+/** No celular a fita fica espiando em cima; aberta, a máquina desce e o papel toma a tela. */
+async function abrir(sim) {
+  if (ocupada || aberta === sim) return;
+  aberta = sim; html.toggleAttribute('data-aberta', sim); puxar.setAttribute('aria-expanded', sim);
+  medidas = medir();
+  if (objeto) await objeto.mover(medidas);
+  assentar(); desenharFita();
+  folha.scrollTop = folha.scrollHeight;
+  if (sim) folha.focus({ preventScroll: true }); else puxar.focus({ preventScroll: true });
+}
+puxar.onclick = () => abrir(true);
 
 // ------------------------------------------------------------ verso: o código antigo, com a função da última tecla acesa
 let codigoDe = null;
@@ -148,33 +259,95 @@ function desenharVerso() {
   if (codigoDe !== v.id) {
     codigoDe = v.id;
     const { arquivo, pagina, ano, manias } = aparelho.dados;
-    $('#arquivo').replaceChildren(`${arquivo.split('/').pop()}, ${ano}`, cria('a', { href: pagina, textContent: 'Abrir a página antiga' }));
+    $('#arquivo').replaceChildren(cria('b', { textContent: arquivo.split('/').pop() }), ` ${ano} `, cria('a', { href: pagina, textContent: 'Abrir a página antiga' }));
     $('#codigo').replaceChildren(...v.codigo.split('\n').map((t, i) => { const s = cria('span', { textContent: t }); s.dataset.n = i + 1; return s; }));
     $('#manias').replaceChildren(...manias.map((t) => cria('li', { textContent: t })));
   }
   $('#variaveis').replaceChildren(...Object.entries(v.espiar()).map(([n, x]) => cria('div', {}, cria('dt', { textContent: n }), cria('dd', { textContent: JSON.stringify(x) ?? 'undefined' }))));
   const { inicio, fim } = aparelho.ultimo?.linhas ?? { inicio: 0, fim: -1 }, spans = [...$('#codigo').children];
   spans.forEach((s, i) => s.classList.toggle('viva', i + 1 >= inicio && i + 1 <= fim));
-  if (inicio) $('#codigo').scrollTop = spans[inicio - 1].offsetTop - $('#codigo').offsetTop - 40;
+  if (inicio) $('#codigo').scrollTop = spans[inicio - 1].offsetTop - spans[0].offsetTop - 30;
 }
+async function virar() {
+  if (ocupada) return;
+  if (aberta) await abrir(false);
+  virada = !virada;
+  botaoVirar.setAttribute('aria-pressed', virada);
+  const frente = [corpo, teclas];
+  if (virada) { for (const e of frente) e.inert = true; html.dataset.lado = 'virando'; if (p.papel) { papelMm = 0; objeto?.fita(0); papel.hidden = true; if (objeto && !objeto.parada) await espera(400); } } else { verso.hidden = true; html.dataset.lado = 'virando'; }
+  som.tocar();
+  if (objeto) await objeto.virar(virada); else if (!movimento.matches) await espera(160);
+  html.dataset.lado = virada ? 'verso' : 'frente';
+  verso.hidden = !virada; for (const e of frente) e.inert = virada;
+  assentar(); atualizar();
+}
+botaoVirar.onclick = virar;
+// arrastar de lado, fora das teclas, também vira
+let arrasto = null;
+palco.addEventListener('pointerdown', (e) => { arrasto = e.target === corpo || e.target.id === 'cena' ? { x: e.clientX, id: e.pointerId } : null; });
+addEventListener('pointermove', (e) => {
+  if (arrasto?.id === e.pointerId && e.buttons && Math.abs(e.clientX - arrasto.x) > 60) { arrasto = null; virar(); }
+  if (e.pointerType === 'mouse' && !e.buttons) objeto?.olhar((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+}, { passive: true });
 
-// ------------------------------------------------------------ chave de versão e o resto
-$('#chave').append(...Object.entries(VERSOES).map(([id, v], i) => {
+// ------------------------------------------------------------ a chave de versão
+let pedida = 'definitiva';
+async function trocar(id) {
+  pedida = id;
+  if (ocupada) return;
+  if (aberta) await abrir(false);
+  while (pedida !== aparelho.versao) {
+    const vai = pedida, ficou = aparelho.versao;
+    marcar(vai); som.tocar();
+    ocupada = congelado = true; html.toggleAttribute('data-mexendo', true);
+    if (objeto && p.papel) { papel.hidden = true; objeto.fita(0); if (!objeto.parada) await espera(400); }
+    try { await aparelho.trocar(vai); } catch { pedida = ficou; $(`#chave [value=${ficou}]`).checked = true; marcar(ficou); aviso('Sem internet, e esta versão ainda não foi guardada.'); }
+    medidas = medir(); montar();
+    const mudarVisor = () => { congelado = false; redesenhar(); varrer(); };
+    if (objeto) await objeto.trocar(p, medidas, { aoMeio: mudarVisor, aoCair: () => som.tocar() }); else mudarVisor();
+    ocupada = congelado = false; html.toggleAttribute('data-mexendo', false);
+    assentar(); atualizar();
+  }
+}
+const marcar = (id) => { const i = ORDEM.indexOf(id); $('#chave').style.setProperty('--pos', i); objeto?.chave(i); };
+$('#chave').append(...ORDEM.map((id) => {
   const r = cria('input', { type: 'radio', name: 'versao', value: id, checked: id === 'definitiva' });
-  r.onchange = async () => { $('#chave').style.setProperty('--pos', i); await aparelho.trocar(id); document.body.dataset.versao = id; montarTeclas(); atualizar(); varrer(); };
-  return cria('label', {}, r, v.nome);
+  r.onchange = () => trocar(id);
+  return cria('label', {}, r, VERSOES[id].nome);
 }));
 $('#som').onclick = () => { som.ligado = !som.ligado; $('#som').textContent = som.ligado ? 'Som ligado' : 'Som desligado'; $('#som').setAttribute('aria-pressed', som.ligado); som.tocar(); };
 
 function atualizar() {
   redesenhar();
+  if (ocupada) return;
   if (aparelho.antiga) desenharVerso(); else desenharFita();
-  const aberta = $('#papel').hasAttribute('data-aberta'), l = maquina.fita.linhas.at(-1), v = l && maquina.valores.porId.get(l.id);
-  $('#puxar').textContent = aparelho.antiga ? (aberta ? 'Fechar o código' : 'Ver o código desta versão') : aberta ? 'Fechar a fita' : l ? `${maquina.mostrarLinha(l)} = ${v.ok ? v.descricao.texto : 'Erro'}  ▾` : 'Abrir a fita ▾';
+  botaoVirar.lastElementChild.textContent = virada ? 'Voltar para a frente' : aparelho.antiga ? 'Ver o código' : 'Virar a máquina';
+  acoes.hidden = Boolean(aparelho.antiga) || virada;
 }
 aparelho.aoMudar(atualizar);
 addEventListener('hashchange', () => maquina.abrirLink(location.hash));
-montarTeclas();
+
+// ------------------------------------------------------------ começar
+arrumar();
 maquina.abrirLink(location.hash);
-atualizar();
-varrer();
+atualizar(); varrer();
+new ResizeObserver(() => { if (!ocupada && (palco.clientWidth !== medidas.w || palco.clientHeight !== medidas.h)) arrumar(); }).observe(palco);
+
+const semPlaca = () => { objeto = globalThis.objeto = null; html.className = 'css'; arrumar(); };
+async function acordar3d() {
+  if (!document.createElement('canvas').getContext('webgl2')) return semPlaca();
+  try {
+    const [{ Objeto }] = await Promise.all([import('../objeto/objeto.js'), ...['600 20px Barlow', '500 20px Barlow'].map((f) => document.fonts.load(f))]);
+    const cena = $('#cena'), o = new Objeto(cena, { calmo: () => movimento.matches, aoMover: assentar });
+    cena.addEventListener('webglcontextlost', (e) => { e.preventDefault(); semPlaca(); }, { once: true });
+    o.chave(ORDEM.indexOf(aparelho.versao), { ja: true });
+    objeto = globalThis.objeto = o;
+    arrumar(); quadro(performance.now());
+    await o.preparar();
+    html.className = 'tres';
+    o.acender(); arrumar();
+  } catch (e) { console.warn('Sem 3D nesta máquina, seguindo em CSS.', e); semPlaca(); }
+}
+acordar3d();
+document.fonts.ready.then(() => { esticar(); redesenhar(); });
+if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); // abre sem internet
