@@ -28,7 +28,7 @@ function deitada(teclas) {
 // De baixo (152 mm) a alto (184 mm): tela curta aperta as teclas de número até 44 px, tela comprida dá folga ao polegar.
 function emPe(teclas, altura) {
   const t = Math.min(1, Math.max(0, (altura - 152) / 32)), topo = 8.6, cristal = entre(20, 26, t), vidro = 7.8 + cristal + 2.8;
-  const f = entre(11.6, 12.2, t), d = entre(11.9, 16.8, t), base = topo + vidro, y0 = base + 12.2 + entre(3, 4, t) + (f - 2.3) / 2, y1 = y0 + 3 * f + (f - 2.3) / 2 + entre(3, 4, t) + (d - 2.4) / 2;
+  const f = entre(11.7, 12.2, t), d = entre(11.9, 16.8, t), base = topo + vidro, y0 = base + 12.2 + entre(3, 4, t) + (f - 2.3) / 2, y1 = y0 + 3 * f + (f - 2.3) / 2 + entre(3, 4, t) + (d - 2.4) / 2;
   return {
     L: 92, A: y1 + 3 * d + (d - 2.4) / 2 + entre(5.2, 7, t), raio: 9, esp: 15, papel: 64,
     fenda: peca(52.2, 4.6, 68, 2, 1), vidro: peca(46, topo + vidro / 2, 78.6, vidro, 2.8), lcd: peca(46, topo + 7.8 + cristal / 2, 73, cristal),
@@ -75,3 +75,8 @@ export function escala({ id, cor, w, h }) {
 
 /** Quanto sobra em volta de cada tecla: a área de toque vai até o meio do vão, para o dedo nunca cair no vazio. */
 export const FOLGA = 1.2;
+/** A área de toque. A tecla baixinha de memória ganha a altura das vizinhas (na realista, o nome acima dela também vale). */
+export function toque(p, t) {
+  if (t.cor === 'amarela' && p.versao === 'realista') return peca(t.x, t.y - 2.4, t.w + 2 * FOLGA, 14);
+  return peca(t.x, t.y, t.w + 2 * FOLGA, (t.cor === 'amarela' ? p.teclas.find((x) => x.cor === 'clara').h : t.h) + 2 * FOLGA);
+}

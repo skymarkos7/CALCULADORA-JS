@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FOLGA, planta } from '../versoes/planta.js';
+import { FOLGA, planta, toque } from '../versoes/planta.js';
 import { VERSOES } from '../versoes/teclados.js';
 
 const todas = Object.keys(VERSOES).flatMap((v) => (v === 'definitiva' ? [planta(v, { deitada: true }), ...[152, 165, 184].map((altura) => planta(v, { altura }))] : [planta(v)]));
@@ -18,9 +18,8 @@ test('toda planta tem todas as teclas da versão, dentro do corpo e sem uma em c
 });
 
 test('no celular toda tecla tem pelo menos 44 pixels para o dedo', () => {
-  for (const [w, h] of [[390, 844], [360, 640]]) {
-    const mm = (w - 14) / 92, p = planta('definitiva', { altura: Math.min(184, Math.max(152, (h - 122) / mm)) });
-    for (const t of p.teclas.filter((x) => x.lin > 3)) assert.ok((t.w + 2 * FOLGA) * mm >= 44 && (t.h + 2 * FOLGA) * mm >= 44, `${t.id} pequena em ${w}×${h}`);
-    for (const v of ['original', 'otimizada', 'realista']) { const q = planta(v), k = (w - 28) / q.L; for (const t of q.teclas) assert.ok((t.w + 2 * FOLGA) * k >= 44, `${v} ${t.id}`); }
+  for (const [w, h] of [[390, 844], [360, 640]]) for (const v of Object.keys(VERSOES)) {
+    const mm = (w - 14) / 92, p = planta(v, { altura: Math.min(184, Math.max(152, (h - 122) / mm)) }), k = v === 'definitiva' ? mm : (w - 28) / p.L;
+    for (const t of p.teclas) { const q = toque(p, t); assert.ok(q.w * k >= 44 && q.h * k >= 44, `${v}: ${t.id} com ${(q.w * k).toFixed(1)} × ${(q.h * k).toFixed(1)} em ${w}×${h}`); }
   }
 });

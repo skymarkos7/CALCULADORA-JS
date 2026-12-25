@@ -13,6 +13,7 @@ import { atlas, grao, recortes, serigrafia } from './pinturas.js';
 import { escala } from '../versoes/planta.js';
 
 const RAD = Math.PI / 180, MAX = 48, PONTA = 17, RAIO = 15, PE = 1.6;
+const ponta = (reto) => PONTA * Math.min(1, 0.25 + reto / 30); // papel curto quase não enrola na ponta
 const limita = (v, a, b) => Math.min(b, Math.max(a, v)), suave = (t) => { t = limita(t, 0, 1); return t * t * (3 - 2 * t); };
 const vaivem = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const mistura = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : Array.isArray(a) ? a.map((v, i) => mistura(v, b[i], t)) : Object.fromEntries(Object.keys(a).map((k) => [k, mistura(a[k], b[k], t)])));
@@ -47,7 +48,7 @@ export class Objeto {
   /** @param calmo () => boolean: a pessoa pediu menos movimento; aoMover: chamado quando os planos do HTML mudam de lugar */
   constructor(canvas, { calmo = () => false, aoMover = () => {} } = {}) {
     this.calmo = calmo; this.aoMover = aoMover;
-    const r = this.#r = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    const r = this.#r = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
     r.setPixelRatio(1); r.autoClear = false; r.toneMapping = T.NoToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = T.BasicShadowMap; r.shadowMap.autoUpdate = false;
     M.comuns.uGrao.value = grao(); M.comuns.uLuzT.value = new T.Vector3(1, 1, 1); M.comuns.uLuzV.value = new T.Matrix3(); M.comuns.uDedo.value = new T.Vector3(); M.comuns.uBrilho.value = new T.Vector2();
@@ -159,20 +160,19 @@ export class Objeto {
 
   #tamanho() {
     const { w, h } = this.#medidas;
-    if (!this.#fixo) this.#dpr = Math.min(2, devicePixelRatio || 1) * (this.economia ? 0.5 : this.#lentos > 14 ? 0.75 : 1);
-    if (!this.#fixo && this.economia) this.#dpr = Math.max(1, this.#dpr);
+    if (!this.#fixo) this.#dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(6e6 / (w * h))) * (this.#lentos > 14 && !this.economia ? 0.75 : 1); // no máximo 6 milhões de pixels, para não encher a memória de vídeo
     const L = Math.round(w * this.#dpr), A = Math.round(h * this.#dpr), P = this.#passe;
     if (P.alvo?.width === L && P.alvo.height === A) return;
     P.alvo?.dispose(); P.total?.dispose();
     this.#r.setSize(L, A, false);
-    P.alvo = new T.WebGLRenderTarget(L, A, { type: T.HalfFloatType, samples: 4 });
+    P.alvo = new T.WebGLRenderTarget(L, A, { type: T.HalfFloatType, samples: L * A > 2.5e6 ? 2 : 4 });
     P.total = new T.WebGLRenderTarget(L, A, { type: T.HalfFloatType, depthBuffer: false });
     P.soma.uniforms.uDe.value = P.alvo.texture; P.revela.uniforms.uDe.value = P.total.texture;
   }
 
   /** Molda corpo, vidro, célula e o que mais depende das medidas. */
   #moldar(f, p = this.#planta) {
-    const g = this.#malha, c = f.corpo, cs = this.#u('casca'), vd = this.#u('vidro'), sl = this.#u('solar');
+    const g = this.#malha, c = this.#corpo = f.corpo, cs = this.#u('casca'), vd = this.#u('vidro'), sl = this.#u('solar');
     const refaz = (nome, w, h, r, perfil, canto) => { const m = g[nome]; m.geometry = F.placa(m.geometry.index ? m.geometry : null, w, h, r, perfil, canto); };
     refaz('casca', c.L, c.A, c.raio, F.perfilCasca(c), F.CANTO_MACIO); refaz('fundo', c.L, c.A, c.raio, F.perfilFundo(c), F.CANTO_MACIO);
     g.casca.material.color.fromArray(f.casca); g.casca.material.roughness = c.rug; g.fundo.material.color.fromArray(f.fundo);
@@ -196,6 +196,7 @@ export class Objeto {
     }
   }
   #costas = null;
+  #corpo = null; // as medidas do corpo neste instante (no meio da transformação elas não são de versão nenhuma)
 
   /** Como cada tecla é nesta planta, em números. */
   #caras(p) {
@@ -247,7 +248,7 @@ export class Objeto {
   }
   /** Acha a distância e o rumo da câmera para o corpo encher o espaço que a página deu. */
   #enquadrar(p) {
-    const { w, h, topo, base, lado, desce = 0 } = this.#medidas, mao = !p.deitada && w < h, pose = { dist: 500, x: 0, y: 0, ...(p.deitada ? { elev: 57, yaw: -3, incl: 4.5 } : mao ? { elev: 78, yaw: 0, incl: 2.5 } : { elev: 60, yaw: -7, incl: 4.5 }) };
+    const { w, h, topo, base, lado, desce = 0 } = this.#medidas, mao = !p.deitada && w < h, pose = { dist: 500, x: 0, y: 0, ...(p.deitada ? { elev: 57, yaw: -2.2, incl: 4.5 } : mao ? { elev: 78, yaw: 0, incl: 2.5 } : { elev: 60, yaw: -7, incl: 4.5 }) };
     const a = p.L / 2, b = p.A / 2, k = p.raio * 0.29, pontos = [], m = new T.Matrix4();
     for (const z of [0, p.esp]) for (const s of [-1, 1]) pontos.push([s * a, 0, z], [0, s * b, z], [s * (a - k), b - k, z], [s * (a - k), k - b, z]);
     this.#matriz(m, pose, p);
@@ -265,8 +266,8 @@ export class Objeto {
   }
   #posicionar() {
     this.#apontar(this.#pose, ...this.#olhar);
-    this.#matriz(this.#maq.matrix, this.#pose, { esp: this.esp, A: this.#num.corpo.A }, this.#giro, this.#sobe); this.#maq.matrixWorldNeedsUpdate = true; this.#maq.updateMatrixWorld(true);
-    const u = this.#u('mesa'), c = this.#num.corpo, o = new T.Vector3(0, 0, 0).applyMatrix4(this.#maq.matrixWorld);
+    this.#matriz(this.#maq.matrix, this.#pose, this.#corpo, this.#giro, this.#sobe); this.#maq.matrixWorldNeedsUpdate = true; this.#maq.updateMatrixWorld(true);
+    const u = this.#u('mesa'), c = this.#corpo, o = new T.Vector3(0, 0, 0).applyMatrix4(this.#maq.matrixWorld);
     u.uPe.value.set(o.x, o.y, 0, 0); u.uPeGiro.value = this.#pose.yaw * RAD; u.uPeT.value.set(c.L / 2 * Math.max(0.1, Math.abs(Math.cos(this.#giro))), c.A / 2, c.raio, 1 / (1 + this.#sobe / 5));
     const olho = this.#olho();
     this.#u('vidro').uOlho.value.copy(olho).sub(this.#malha.vidro.position); this.#u('solar').uOlho.value.copy(olho).sub(this.#malha.solar.position);
@@ -277,7 +278,7 @@ export class Objeto {
   #olho() { return this.#cam.position.clone().applyMatrix4(this.#maq.matrixWorld.clone().invert()); }
   /** O mapa de sombra cobre só o necessário em volta do objeto: quanto mais justo, mais nítido. */
   #ajustarLuz(folga = 6) {
-    const c = this.#num.corpo, l = this.#luz, cam = l.shadow.camera, v = new T.Vector3(), b = [1e9, 1e9, -1e9, -1e9], m = this.#maq.matrixWorld;
+    const c = this.#corpo, l = this.#luz, cam = l.shadow.camera, v = new T.Vector3(), b = [1e9, 1e9, -1e9, -1e9], m = this.#maq.matrixWorld;
     const pontos = [-1, 1].flatMap((s) => [-1, 1].flatMap((t) => [0, c.esp + 5].map((z) => [s * c.L / 2, t * c.A / 2, z])));
     if (this.#planta.papel) for (let s = 0; s <= 1; s += 0.25) { const { y, z } = F.caminho(s * (this.#papel.max + PONTA), this.#papel.max, this.#papel.ang, RAIO); for (const k of [-0.5, 0.5]) pontos.push([this.#num.fenda.x + k * this.#planta.papel, this.#num.fenda.y + y, c.esp + z]); }
     l.target.position.set(0, 10, 8); l.position.copy(l.target.position).addScaledVector(DIRECAO, 420); l.updateMatrixWorld(); l.target.updateMatrixWorld();
@@ -317,21 +318,22 @@ export class Objeto {
     if (!p.papel) { P.max = P.alvo = P.reto = 0; this.#malha.papel.visible = false; return; }
     P.ang = (90 - this.#pose.elev - this.#pose.incl + 9) * RAD;
     this.#posicionar();
-    const alto = (reto) => { const q = []; for (let s = 0; s <= PONTA; s += 2) { const { y, z } = F.caminho(reto + s, reto, P.ang, RAIO); for (const k of [-0.5, 0.5]) q.push([f.x + k * p.papel, f.y + y, this.esp + z]); } return this.#caixa(q).y0; };
+    const alto = (reto) => { const q = []; for (let s = 0; s <= ponta(reto); s += 2) { const { y, z } = F.caminho(reto + s, reto, P.ang, RAIO); for (const k of [-0.5, 0.5]) q.push([f.x + k * p.papel, f.y + y, this.esp + z]); } return this.#caixa(q).y0; };
     P.max = 4; while (P.max < 260 && alto(P.max + 1) > 10) P.max++;
     const [a, b] = [0, 10].map((s) => this.#caixa([[f.x, f.y + s * Math.cos(P.ang) + P.max / 3, this.esp + s * Math.sin(P.ang)]])); this.kPapel = Math.max(2, Math.hypot(a.x0 - b.x0, a.y0 - b.y0) / 10);
   }
   #moldarPapel() {
-    const p = this.#planta, P = this.#papel, m = this.#malha.papel, ponta = PONTA * Math.min(1, 0.25 + P.reto / 30), f = this.#num.fenda;
+    const p = this.#planta, P = this.#papel, m = this.#malha.papel, f = this.#num.fenda;
     m.visible = Boolean(p.papel) && P.reto > 0.4;
     if (!m.visible) return;
-    F.papel(m.geometry, { largura: p.papel, reto: P.reto, ponta, ang: P.ang, raio: RAIO }); m.position.set(f.x, f.y + 0.4, this.esp - 0.3); m.rotation.z = 0;
-    this.#u('papel').uFim.value = P.reto + ponta;
+    F.papel(m.geometry, { largura: p.papel, reto: P.reto, ponta: ponta(P.reto), ang: P.ang, raio: RAIO }); m.position.set(f.x, f.y + 0.4, this.esp - 0.3); m.rotation.z = 0;
+    this.#u('papel').uFim.value = P.reto + ponta(P.reto);
   }
   /** O papel sai (ou volta) até ter `mm` de parte reta. Em passos, como puxa o motorzinho da impressora. */
   fita(mm) {
-    const P = this.#papel, de = P.reto; P.alvo = limita(mm, 0, P.max);
-    if (!this.#planta.papel) return;
+    const P = this.#papel, de = P.reto, novo = limita(mm, 0, P.max);
+    if (!this.#planta?.papel || Math.abs(novo - P.alvo) < 0.01) return; // já está (ou já está indo) lá
+    P.alvo = novo;
     if (this.parada || Math.abs(P.alvo - de) < 0.3) { P.reto = P.alvo; this.#moldarPapel(); this.sujar(this.#regiaoDoPapel(), true); return; }
     let t = 0;
     this.#acoes.set('fita', (dt) => { t = Math.min(1, t + dt / 0.38); P.reto = mistura(de, P.alvo, Math.ceil(t * 9) / 9); this.#moldarPapel(); this.sujar(this.#regiaoDoPapel(), true); return t < 1; });
@@ -404,7 +406,8 @@ export class Objeto {
         t = Math.min(1, t + dt / 0.95); const e = vaivem(t);
         const { L, esp } = this.#num.corpo, sen = Math.sin(Math.PI * e);
         this.#giro = mistura(de, para, e); this.#sobe = sen * (L / 2 + 4) + (Math.abs(Math.cos(Math.PI * e)) - 1) * esp / 2 + 2.4 * (costas ? e : 1 - e); // sobe o bastante para a quina não bater na mesa
-        this.#pose = { ...pose, dist: pose.dist * (1 + 0.2 * sen), y: pose.y + sen * L * 0.12 }; this.#posicionar(); this.#ajustarLuz(45); this.sujar(true, true);
+        this.#pose = { ...pose, dist: pose.dist * (1 + 0.16 * sen), y: pose.y + this.#sobe * Math.cos(pose.elev * RAD) }; // a câmera recua e acompanha
+        this.#posicionar(); this.#ajustarLuz(45); this.sujar(true, true);
         if (t < 1) return true;
         fim(); pronto(); return false;
       });
@@ -444,8 +447,8 @@ export class Objeto {
   acender() {
     const u = this.#passe.revela.uniforms.uAceso;
     if (this.parada) { u.value = 1; return; }
-    let t = 0; u.value = 0;
-    this.#acoes.set('acender', (dt) => { t = Math.min(1, t + dt / 0.7); u.value = suave(t); return t < 1; });
+    let t = 0; u.value = 0.5;
+    this.#acoes.set('acender', (dt) => { t = Math.min(1, t + dt / 0.9); u.value = 0.5 + 0.5 * suave(t); return t < 1; });
     this.pedir();
   }
 
@@ -492,7 +495,7 @@ export class Objeto {
     this.sujar(true, true); this.#amostra(); espera(); // a primeira ainda paga a preparação; a segunda diz a verdade
     const t = performance.now(); this.#amostra(); espera();
     this.economia = performance.now() - t > 160;
-    if (this.economia && !this.#fixo) { this.amostras = 6; this.#lentos = 99; this.#tamanho(); }
+    if (this.economia && !this.#fixo) { this.amostras = 8; this.#lentos = 99; }
     this.sujar(true, true);
   }
   /** Resolve quando a última amostra foi desenhada (as fotos usam). */

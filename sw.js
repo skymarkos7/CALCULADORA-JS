@@ -2,7 +2,7 @@
 // versão nova por trás, que passa a valer na visita seguinte. O teste confere se a lista está completa.
 const CAIXA = 'calculadora-3';
 const ARQUIVOS = [
-  './', 'manifest.json', 'tela/estilo.css', 'tela/pagina.js', 'tela/som.js',
+  './', 'index.html', 'manifest.json', 'tela/estilo.css', 'tela/pagina.js', 'tela/som.js',
   'motor/avaliar.js', 'motor/datas.js', 'motor/erros.js', 'motor/fita.js', 'motor/formato.js', 'motor/funcoes.js', 'motor/grafico.js', 'motor/lexico.js', 'motor/maquina.js', 'motor/numero.js', 'motor/sintaxe.js', 'motor/unidades.js',
   'versoes/aparelho.js', 'versoes/planta.js', 'versoes/porao.js', 'versoes/teclados.js', 'visor/pontos.js', 'visor/visor.js',
   'objeto/estudio.js', 'objeto/formas.js', 'objeto/materiais.js', 'objeto/objeto.js', 'objeto/pinturas.js', 'bibliotecas/three.js',

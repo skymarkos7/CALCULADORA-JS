@@ -5,7 +5,7 @@
 // usam a mesma planta, em milímetros (versoes/planta.js).
 
 import { Aparelho } from '../versoes/aparelho.js';
-import { escala, FOLGA, planta } from '../versoes/planta.js';
+import { escala, planta, toque } from '../versoes/planta.js';
 import { VERSOES } from '../versoes/teclados.js';
 import { pintarVisor } from '../visor/visor.js';
 import { som } from './som.js';
@@ -31,9 +31,9 @@ function medir() {
   p = plantas.get(nome);
   html.toggleAttribute('data-mao', mao);
   const m = { w, h, lado: mao ? 7 : Math.max(16, w * 0.03) };
-  if (nova) Object.assign(m, mao ? { base: 10, topo: Math.max(30, h - 10 - p.A * ((w - 14) / p.L)) } : { base: baixa ? 10 : 60, topo: baixa ? 34 : h * 0.265 });
+  if (nova) Object.assign(m, mao ? { base: 10, topo: Math.max(30, h - 10 - p.A * ((w - 14) / p.L)) } : { base: baixa ? 10 : 60 + Math.max(0, h * 0.735 - 60 - (w - 2 * m.lado) * 0.6) * 0.45, topo: baixa ? 34 : h * 0.265 }); // tela em pé: sobra altura, então a máquina sobe um pouco
   else Object.assign(m, mao ? { base: 16, topo: 62, lado: 14 } : { base: baixa ? 12 : 64, topo: baixa ? 12 : 40, lado: w * 0.06 });
-  if (mao && nova && aberta) m.desce = h * 0.52;
+  if (mao && nova && aberta) m.desce = limita(altoDaFita() + 84 - m.topo, h * 0.2, h * 0.52); // desce só o que a fita pede
   return m;
 }
 /** Sem 3D, os mesmos planos em CSS simples: a máquina vista de cima. */
@@ -46,6 +46,7 @@ function planosCss(m) {
   }
   return r;
 }
+const altoDaFita = () => [...folha.children].reduce((s, e) => s + e.offsetHeight, 0) + 14;
 let medidas = null, papelMm = 0, planos = null;
 /** Deita cada pedaço de HTML sobre a sua face da máquina. */
 function assentar() {
@@ -71,7 +72,7 @@ function arrumar() {
 }
 
 // ------------------------------------------------------------ montar os botões
-const mm = (e, q, sobra = 0) => { e.hidden = !q; if (q) for (const [n, v] of Object.entries({ left: q.x - q.w / 2 - sobra, top: q.y - q.h / 2 - sobra, width: q.w + 2 * sobra, height: q.h + 2 * sobra })) e.style[n] = `calc(var(--k) * ${v.toFixed(3)})`; };
+const mm = (e, q) => { e.hidden = !q; if (q) for (const [n, v] of Object.entries({ left: q.x - q.w / 2, top: q.y - q.h / 2, width: q.w, height: q.h })) e.style[n] = `calc(var(--k) * ${v.toFixed(3)})`; };
 const icone = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ROTULOS = { '^': '<i>x<sup>y</sup></i>', on: '<i class="once"><b>ON</b><b>CE</b></i>', apaga: icone('M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6'), desfazer: icone('M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3') };
 const botoes = new Map(), dedos = new Map(), visor = $('#visor');
@@ -92,8 +93,8 @@ function montar() {
   }
   botoes.clear();
   teclas.replaceChildren(...p.teclas.map((t) => {
-    const b = cria('button', { type: 'button', className: `tecla ${t.cor}`, ariaLabel: t.voz, innerHTML: `<span>${(nova && ROTULOS[t.id]) || (t.id === 'on' ? ROTULOS.on : t.rotulo)}</span>` });
-    b.dataset.id = t.id; mm(b, t, FOLGA); b.style.setProperty('--r', t.r); b.style.setProperty('--e', nova ? escala(t) : 1);
+    const b = cria('button', { type: 'button', className: `tecla ${t.cor}`, ariaLabel: t.voz, innerHTML: `<span>${(nova && ROTULOS[t.id]) || (t.id === 'on' ? ROTULOS.on : `<i>${t.rotulo}</i>`)}</span>` });
+    b.dataset.id = t.id; const q = toque(p, t); mm(b, q); b.style.setProperty('--cima', t.y - t.h / 2 - q.y + q.h / 2); b.style.setProperty('--baixo', q.y + q.h / 2 - t.y - t.h / 2); b.style.setProperty('--r', t.r); b.style.setProperty('--e', nova ? escala(t) : 1);
     botoes.set(t.id, b);
     return b;
   }));
@@ -186,7 +187,6 @@ function novaLinha(id) {
   x.onclick = () => maquina.apagarLinha(id);
   return Object.assign(cria('li', {}, cria('span', { className: 'n', textContent: id }), nome, conta, r, x), { nome, conta, r });
 }
-let primeira = true;
 function desenharFita() {
   const { linhas } = maquina.fita, vivos = new Set(linhas.map((l) => l.id));
   for (const [id, li] of itens) if (!vivos.has(id)) { li.remove(); itens.delete(id); }
@@ -204,14 +204,7 @@ function desenharFita() {
   if (nova || $('#linhas').children.length !== linhas.length) $('#linhas').replaceChildren(...linhas.map((l) => itens.get(l.id)));
   $('#vazia').hidden = linhas.length > 0;
   esticar();
-  if (nova) {
-    folha.scrollTop = folha.scrollHeight;
-    if (!primeira && !movimento.matches && !objeto?.economia) { // o texto sobe junto com o papel, aos trancos
-      const alto = itens.get(linhas.at(-1).id).offsetHeight;
-      $('#linhas').animate([{ transform: `translateY(${alto}px)` }, { transform: 'none' }], { duration: 380, easing: 'steps(9, end)' });
-    }
-  }
-  primeira = false;
+  if (nova) folha.scrollTop = folha.scrollHeight;
   for (const b of acoes.querySelectorAll('[data-faz]')) b.hidden = b.dataset.faz === 'fechar' ? !aberta : !linhas.length && b.dataset.faz !== 'resultado';
   const h = maquina.historico;
   $('#rasgadas').hidden = !h.length;
@@ -220,21 +213,24 @@ function desenharFita() {
     textContent: `${new Date(f.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${f.fita.linhas.length === 1 ? '1 linha' : `${f.fita.linhas.length} linhas`}` }))));
 }
 /** Solta papel suficiente para o que está escrito (ou tudo que cabe na tela). */
+let saiu = 0; // quantos pixels de texto já passaram pela fenda
 function esticar() {
   if (!planos?.papel || ocupada || aparelho.antiga) return;
-  const { k: q, max } = planos.papel, conteudo = [...folha.children].reduce((s, e) => s + e.offsetHeight, 0) + 14;
-  papelMm = virada ? 0 : Math.min(max, aberta ? max : conteudo / q);
+  const { k: q, max } = planos.papel, antes = saiu;
+  saiu = virada ? 0 : altoDaFita(); papelMm = Math.min(max, saiu / q);
   objeto?.fita(papelMm);
   assentar();
+  const subiu = Math.min(saiu - antes, max * q); // o texto sobe grudado no papel, aos trancos, como o papel sobe
+  if (objeto && !objeto.parada && subiu > 8 && !papel.contains(document.activeElement)) folha.animate([{ transform: `translateY(${subiu}px)` }, { transform: 'none' }], { duration: 380, easing: 'steps(9, end)' });
 }
 const EXEMPLOS = ['10 pol em cm', 'hoje + 45 dias', '1200 em 10x a 2%', 'x² − 3'], COLA = { 'Acréscimo': '1200 + 35%', 'Parcelas com juros': '1200 em 10x a 2%', 'Conversão': '10 pol em cm', 'Datas': 'hoje + 45 dias', 'Potência exata': '2^200', 'Gráfico': 'x² − 3' };
-const mostra = (t, titulo) => cria('li', {}, Object.assign(cria('button', { type: 'button' }, ...(titulo ? [cria('small', { textContent: titulo })] : []), t), { onclick: async () => { if (virada) await virar(); maquina.apertar('on'); maquina.apertar('ac'); maquina.escrever(t); if (!t.includes('x²')) maquina.apertar('='); anunciar(); } }));
+const mostra = (t, titulo) => cria('li', {}, Object.assign(cria('button', { type: 'button' }, ...(titulo ? [cria('small', { textContent: titulo })] : []), cria('span', { textContent: t })), { onclick: async () => { if (virada) await virar(); maquina.apertar('on'); maquina.apertar('ac'); maquina.escrever(t); if (!t.includes('x²')) maquina.apertar('='); anunciar(); } }));
 $('#exemplos').append(...EXEMPLOS.map((t) => mostra(t))); $('#cola').append(...Object.entries(COLA).map(([titulo, t]) => mostra(t, titulo)));
 acoes.addEventListener('click', async (e) => {
   const faz = e.target.dataset.faz;
   if (!faz) return;
   if (faz === 'fechar') return abrir(false);
-  if (faz === 'rasgar') { som.tocar(); await objeto?.rasgar(); papelMm = 0; return maquina.rasgar(); }
+  if (faz === 'rasgar') { som.tocar(); await objeto?.rasgar(); papelMm = saiu = 0; return maquina.rasgar(); }
   const texto = { resultado: () => aparelho.visor.copia, fita: () => maquina.textoDaFita(), link: () => location.href.split('#')[0] + maquina.link() }[faz]();
   try { await navigator.clipboard.writeText(texto); aviso('Copiado.'); } catch { aviso('O navegador não deixou copiar.'); }
   setTimeout(aviso, 2500, '');
@@ -274,7 +270,7 @@ async function virar() {
   virada = !virada;
   botaoVirar.setAttribute('aria-pressed', virada);
   const frente = [corpo, teclas];
-  if (virada) { for (const e of frente) e.inert = true; html.dataset.lado = 'virando'; if (p.papel) { papelMm = 0; objeto?.fita(0); papel.hidden = true; if (objeto && !objeto.parada) await espera(400); } } else { verso.hidden = true; html.dataset.lado = 'virando'; }
+  if (virada) { for (const e of frente) e.inert = true; html.dataset.lado = 'virando'; if (p.papel) { papelMm = saiu = 0; objeto?.fita(0); papel.hidden = true; if (objeto && !objeto.parada) await espera(400); } } else { verso.hidden = true; html.dataset.lado = 'virando'; }
   som.tocar();
   if (objeto) await objeto.virar(virada); else if (!movimento.matches) await espera(160);
   html.dataset.lado = virada ? 'verso' : 'frente';
@@ -300,6 +296,7 @@ async function trocar(id) {
     const vai = pedida, ficou = aparelho.versao;
     marcar(vai); som.tocar();
     ocupada = congelado = true; html.toggleAttribute('data-mexendo', true);
+    if (p.papel) saiu = 0;
     if (objeto && p.papel) { papel.hidden = true; objeto.fita(0); if (!objeto.parada) await espera(400); }
     try { await aparelho.trocar(vai); } catch { pedida = ficou; $(`#chave [value=${ficou}]`).checked = true; marcar(ficou); aviso('Sem internet, e esta versão ainda não foi guardada.'); }
     medidas = medir(); montar();
@@ -334,18 +331,21 @@ atualizar(); varrer();
 new ResizeObserver(() => { if (!ocupada && (palco.clientWidth !== medidas.w || palco.clientHeight !== medidas.h)) arrumar(); }).observe(palco);
 
 const semPlaca = () => { objeto = globalThis.objeto = null; html.className = 'css'; arrumar(); };
+let tentativas = 0;
 async function acordar3d() {
   if (!document.createElement('canvas').getContext('webgl2')) return semPlaca();
   try {
     const [{ Objeto }] = await Promise.all([import('../objeto/objeto.js'), ...['600 20px Barlow', '500 20px Barlow'].map((f) => document.fonts.load(f))]);
     const cena = $('#cena'), o = new Objeto(cena, { calmo: () => movimento.matches, aoMover: assentar });
-    cena.addEventListener('webglcontextlost', (e) => { e.preventDefault(); semPlaca(); }, { once: true });
-    o.chave(ORDEM.indexOf(aparelho.versao), { ja: true });
-    objeto = globalThis.objeto = o;
-    arrumar(); quadro(performance.now());
-    await o.preparar();
-    html.className = 'tres';
-    o.acender(); arrumar();
+    cena.addEventListener('webglcontextlost', (e) => { // o sistema tomou a placa de vídeo: segue em CSS e tenta de novo daqui a pouco
+      e.preventDefault(); semPlaca(); cena.replaceWith(cena.cloneNode());
+      if (tentativas++ < 2) setTimeout(acordar3d, 1500);
+    }, { once: true });
+    o.chave(ORDEM.indexOf(aparelho.versao), { ja: true }); o.arrumar(p, medidas);
+    await o.preparar(); // enquanto isso quem aparece, se demorar, é a de CSS
+    while (ocupada) await espera(50);
+    objeto = globalThis.objeto = o; html.className = 'tres'; saiu = 0;
+    o.chave(ORDEM.indexOf(aparelho.versao), { ja: true }); arrumar(); quadro(performance.now()); atualizar(); o.acender();
   } catch (e) { console.warn('Sem 3D nesta máquina, seguindo em CSS.', e); semPlaca(); }
 }
 acordar3d();
