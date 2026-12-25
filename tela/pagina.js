@@ -41,7 +41,7 @@ function planosCss(m) {
   const kc = Math.min((m.w - 2 * m.lado) / p.L, (m.h - m.topo - m.base) / p.A), x = (m.w - p.L * kc) / 2, y = (p.papel ? m.h - m.base - p.A * kc : m.topo + (m.h - m.topo - m.base - p.A * kc) / 2) + (m.desce ?? 0), vai = (a, b) => `translate(${a.toFixed(2)}px, ${b.toFixed(2)}px)`;
   const r = { k: kc, corpo: vai(x, y), teclas: vai(x, y), verso: { k: kc, w: p.etiqueta.w, h: p.etiqueta.h, m: vai(x + (p.etiqueta.x - p.etiqueta.w / 2) * kc, y + (p.etiqueta.y - p.etiqueta.h / 2) * kc) } };
   if (p.papel) {
-    const px = x + (p.fenda.x - p.papel / 2) * kc, py = y + p.fenda.y * kc, max = (py - 12) / kc, alvo = Math.min(max, papelMm);
+    const px = x + (p.fenda.x - p.papel / 2) * kc, py = y + 2, max = (py - 12) / kc, alvo = Math.min(max, papelMm); // aqui o papel sai de trás do corpo: termina na borda, senão a última linha some
     r.papel = { k: kc, w: p.papel, h: alvo, max, m: vai(px, py - alvo * kc) }; r.fita = { x0: px, x1: px + p.papel * kc, y0: py - max * kc, y1: py, chao: y };
   }
   return r;
