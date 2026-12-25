@@ -67,7 +67,8 @@ export class Aparelho {
     if (altKey && key.length > 1) return false;
     if (this.antiga) {
       // O código antigo só olha o número da tecla: com Shift, o * do teclado (Shift+8) viraria 8 e a conta sairia errada sem aviso.
-      const r = shiftKey && keyCode >= 48 && keyCode <= 57 ? null : this.antiga.teclar(keyCode);
+      const outroSinal = keyCode >= 48 && keyCode <= 57 && key !== String.fromCharCode(keyCode);
+      const r = outroSinal ? null : this.antiga.teclar(keyCode);
       if (r) { this.#registra(r.tecla, r); return true; }
       return this.apertar({ ',': '.', x: '*', X: '*', Enter: '=', Backspace: 'ac', Escape: 'ac' }[key] ?? key);
     }
