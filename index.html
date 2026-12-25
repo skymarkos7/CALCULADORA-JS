@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Calculadora</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Calculadora com conta exata, fita que se refaz quando você muda um número, conversões, datas e gráfico. Feita em JavaScript puro, desde 2017.">
+  <meta name="theme-color" content="#3f6468">
+  <link rel="icon" href="origem/original/img/calculator.png">
+  <link rel="stylesheet" href="tela/estilo.css">
+  <script type="module" src="tela/pagina.js"></script>
+</head>
+<body data-versao="definitiva">
+  <main>
+    <h1 class="so-leitor">Calculadora</h1>
+
+    <section id="corpo" aria-label="Calculadora">
+      <div class="topo">
+        <div id="solar" title="Célula solar: cubra para ver o visor apagar"><i></i><i></i><i></i><i></i></div>
+        <p class="marca">Calculadora<span>desde 2017</span></p>
+      </div>
+      <div id="vidro">
+        <canvas id="visor" aria-hidden="true"></canvas>
+        <input id="entrada" type="text" aria-label="Digite ou cole uma conta" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      </div>
+      <fieldset id="chave"><legend class="so-leitor">Versão da calculadora</legend></fieldset>
+      <div id="teclas" role="group" aria-label="Teclas"></div>
+    </section>
+
+    <section id="papel" aria-label="Fita e código">
+      <button id="puxar" type="button" aria-expanded="false" aria-controls="folha">Abrir a fita</button>
+      <div id="folha">
+        <div id="fita">
+          <ol id="linhas"></ol>
+          <div id="vazia">
+            <p>Cada conta sai impressa aqui. Mude um número no meio e tudo que vem abaixo se refaz.</p>
+            <p>Também dá para escrever a conta:</p>
+            <ul id="exemplos"></ul>
+          </div>
+          <p id="aviso" role="status"></p>
+          <div id="acoes">
+            <button type="button" data-faz="resultado">Copiar resultado</button>
+            <button type="button" data-faz="fita">Copiar fita</button>
+            <button type="button" data-faz="link">Copiar link</button>
+            <button type="button" data-faz="rasgar">Rasgar</button>
+          </div>
+          <details id="rasgadas"><summary></summary><ul></ul></details>
+        </div>
+        <div id="verso">
+          <p id="arquivo"></p>
+          <dl id="variaveis"></dl>
+          <pre id="codigo" tabindex="0" aria-label="Código desta versão"></pre>
+          <ul id="manias"></ul>
+        </div>
+      </div>
+    </section>
+    <p id="anuncio" class="so-leitor" role="status"></p>
+    <noscript><p>A calculadora é feita em JavaScript, e ele está desligado neste navegador. Ligue para usar.</p></noscript>
+  </main>
+  <footer>
+    <button id="som" type="button" aria-pressed="true">Som ligado</button>
+    <a href="https://github.com/skymarkos7/CALCULADORA-JS">Repositório</a>
+    <span>Versões antigas: <a href="https://calculadora.skymarkos7.com/original/">original</a>, <a href="https://calculadora.skymarkos7.com/otimizado/">otimizada</a>, <a href="https://calculadora.skymarkos7.com/realista/">realista</a></span>
+  </footer>
+</body>
+</html>
