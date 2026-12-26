@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { test } from 'node:test';
 
@@ -26,4 +28,25 @@ test('o sw.js guarda tudo de que a página precisa para abrir sem internet', () 
 
 test('nada é buscado fora do próprio site', () => {
   for (const a of ['index.html', 'tela/estilo.css', 'tela/pagina.js', 'objeto/objeto.js', 'sw.js']) for (const [, u] of ler(a).matchAll(/(?:src|url|import|fetch)\W{1,3}(https?:[^\s"')]+)/g)) assert.fail(`${a} busca ${u}`);
+});
+
+test('publicada, a página só pede arquivos da pasta desta publicação', { skip: process.platform !== 'linux' && 'o publicar.sh roda no Linux da imagem' }, () => {
+  const publicar = (muda = '') => {
+    const pasta = mkdtempSync(join(tmpdir(), 'calculadora-'));
+    cpSync(raiz, pasta, { recursive: true, filter: (de) => !/[\\/](\.git|node_modules|testes)$/.test(de) });
+    if (muda) writeFileSync(join(pasta, 'tela/estilo.css'), muda, { flag: 'a' });
+    execFileSync('sh', ['publicar.sh'], { cwd: pasta });
+    const abre = (a) => readFileSync(join(pasta, a), 'utf8'), sw = abre('sw.js'), prefixo = sw.match(/^const PASTA = '(v\/[0-9a-f]{8}\/)';/m)[1];
+    const pedidos = [...abre('index.html').replace(/<a [^>]*>/g, '').matchAll(/(?:href|src)="([^":#]+)"/g)].map((m) => m[1]);
+    for (const a of pedidos) {
+      assert.ok(existsSync(join(pasta, a)), `a página pede ${a}, que não existe`);
+      assert.ok(a.startsWith(prefixo) || /^(icones\/|manifest\.json$)/.test(a), `${a} ficou sem a pasta da publicação`);
+    }
+    for (const [, a] of sw.split('const ARQUIVOS')[1].split('];')[0].matchAll(/'([^']+)'/g)) assert.ok(existsSync(join(pasta, prefixo + a)), `${prefixo}${a} não existe`);
+    rmSync(pasta, { recursive: true });
+    return prefixo;
+  };
+  const hoje = publicar();
+  assert.equal(publicar(), hoje, 'nada mudou, o endereço é o mesmo');
+  assert.notEqual(publicar('\n/* amanhã */'), hoje, 'mudou um arquivo, o endereço muda');
 });
