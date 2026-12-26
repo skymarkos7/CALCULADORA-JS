@@ -16,7 +16,8 @@ test('o sw.js guarda tudo de que a página precisa para abrir sem internet', () 
     for (const [, alvo] of ler(a).matchAll(/(?:from |import\()'(\.[^']+)'/g)) segue(normalize(join(dirname(a), alvo)));
   };
   segue('tela/pagina.js');
-  for (const [, alvo] of ler('index.html').matchAll(/(?:href|src)="([^":#]+)"/g)) if (!lista.includes(alvo)) falta.add(alvo);
+  const semLinks = ler('index.html').replace(/<a [^>]*>/g, ''); // link para outra página não é arquivo desta
+  for (const [, alvo] of semLinks.matchAll(/(?:href|src)="([^":#]+)"/g)) if (!lista.includes(alvo)) falta.add(alvo);
   for (const [, alvo] of ler('tela/estilo.css').matchAll(/url\(\.\.\/([^)]+)\)/g)) if (!lista.includes(alvo)) falta.add(alvo);
   for (const [, alvo] of ler('versoes/teclados.js').matchAll(/arquivo: '([^']+)'/g)) if (!lista.includes(alvo)) falta.add(alvo);
   for (const { src } of JSON.parse(ler('manifest.json')).icons) if (!lista.includes(src)) falta.add(src);
