@@ -21,7 +21,7 @@
     <canvas id="cena" aria-hidden="true"></canvas>
 
     <section id="corpo" class="plano" aria-label="Calculadora">
-      <p id="marca" aria-hidden="true"></p>
+      <p id="marca"></p>
       <div id="solar" title="Célula solar: cubra e o visor apaga"></div>
       <div id="vidro">
         <canvas id="visor" aria-hidden="true"></canvas>
@@ -34,13 +34,15 @@
     <section id="papel" class="plano" aria-label="Fita de papel">
       <div id="folha" tabindex="-1">
         <ol id="linhas"></ol>
-        <div id="vazia">
-          <p>Cada conta sai impressa aqui. Mude um número no meio e tudo que vem abaixo se refaz.</p>
-          <p>Também dá para escrever a conta:</p>
-          <ul id="exemplos"></ul>
-        </div>
+        <article id="historia" tabindex="-1" aria-labelledby="titulo-historia">
+          <h2 id="titulo-historia">Por que ela existe</h2>
+          <p>Comecei esta calculadora em 2017, quando terminava a faculdade na área de tecnologia e aprendia JavaScript no W3Schools.</p>
+          <p>Ela nasceu no hospital, enquanto eu fazia companhia ao meu pai, pouco antes de ele partir. Cada coisa nova que eu aprendia vinha parar aqui.</p>
+          <p>Este pequeno e singelo emaranhado de código tem um lugar especial na minha memória. Por isso, de tempos em tempos, eu volto para <span>melhorá-lo.</span></p>
+          <p>Marcos Lourenço de Souza</p>
+        </article>
       </div>
-      <button id="puxar" type="button" aria-expanded="false" aria-controls="folha" aria-label="Abrir a fita"></button>
+      <button id="puxar" type="button" aria-expanded="false" aria-controls="folha" aria-label="Ler por que ela existe"></button>
     </section>
 
     <section id="verso" class="plano" aria-label="Verso da calculadora" hidden>
@@ -48,6 +50,8 @@
         <p><b>Calculadora</b> desde 2017</p>
         <p>Escreva a conta no teclado, ou toque numa destas:</p>
         <ul id="cola"></ul>
+        <p>No papel, mude um número e tudo abaixo se refaz.</p>
+        <p><button type="button" class="relato">O que tem por trás desta calculadora</button></p>
         <p>Definitiva, v3.0. Marcos Lourenço de Souza</p>
       </div>
       <div id="porao">
@@ -55,6 +59,7 @@
         <pre id="codigo" tabindex="0" aria-label="Código desta versão"></pre>
         <dl id="variaveis"></dl>
         <ul id="manias"></ul>
+        <p><button type="button" class="relato">O que tem por trás desta calculadora</button></p>
       </div>
     </section>
 
@@ -67,7 +72,10 @@
       <button type="button" data-faz="fechar">Fechar</button>
       <p id="aviso" role="status"></p>
     </div>
-    <button id="virar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5M15 13.5 12 17l3 3.5"/></svg><span></span></button>
+    <div id="comandos">
+      <button id="virar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5M15 13.5 12 17l3 3.5"/></svg><span></span></button>
+      <button id="porque" type="button" aria-haspopup="dialog">Por que ela existe</button>
+    </div>
     <p id="anuncio" class="so-leitor" role="status"></p>
     <noscript><p>A calculadora é feita em JavaScript, e ele está desligado neste navegador. Ligue para usar.</p></noscript>
   </main>
@@ -76,5 +84,6 @@
     <a href="https://github.com/skymarkos7/CALCULADORA-JS">Repositório</a>
     <span>Versões antigas: <a href="origem/original/">original</a>, <a href="origem/legado-otimizado/">otimizada</a>, <a href="origem/realista/">realista</a></span>
   </footer>
+  <dialog id="nota" aria-labelledby="titulo-historia"><div></div><button type="button">Fechar</button></dialog>
 </body>
 </html>

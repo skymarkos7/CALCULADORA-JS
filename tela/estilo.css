@@ -24,6 +24,7 @@ noscript p { position: absolute; inset: 40% 24px auto; max-width: 26em; margin: 
 /* ---------- as peças, nos dois casos */
 #corpo { touch-action: pan-y; }
 #marca { position: absolute; font-weight: 600; line-height: 1; white-space: nowrap; color: var(--tinta); } #marca small { font-size: .74em; font-weight: 500; }
+#marca button { position: relative; display: block; text-align: inherit; line-height: inherit; font-weight: inherit; } #marca button::after { content: ""; position: absolute; inset: auto -10px -10px; height: max(100% + 20px, 46px); } #marca { z-index: 1; } #marca button small { text-decoration: underline .07em; text-underline-offset: .2em; }
 #solar { position: absolute; touch-action: none; }
 #vidro { position: absolute; border-radius: calc(var(--k) * var(--r)); } #visor { position: absolute; }
 #entrada { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: text; }
@@ -36,16 +37,17 @@ noscript p { position: absolute; inset: 40% 24px auto; max-width: 26em; margin: 
 .tecla i { font-style: normal; } .tecla svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tecla sup { font-size: .68em; line-height: 0; } .once { display: grid; text-align: center; line-height: 1.1; } .once b:first-child { border-bottom: .09em solid; } .once b { font-weight: inherit; }
 .tecla:focus-visible, #vidro:has(:focus-visible), #chave label:has(:focus-visible) { outline: 3px solid #0b1c1e; outline-offset: -2px; box-shadow: 0 0 0 4px #fff; }
+#marca :focus-visible { outline: 0; } #marca :focus-visible::after { outline: 3px solid #0b1c1e; border-radius: 6px; box-shadow: 0 0 0 5px #fff; }
 .tecla:focus-visible { border-radius: calc(var(--k) * (var(--r) + 1.2)); } #chave label { border-radius: 6px; }
 
 /* ---------- com 3D: só se vê o objeto */
 .tres #corpo *, .tres #teclas * { color: #0000; } .tres :is(#visor, .tecla > span) { visibility: hidden; }
-.tres #cena { cursor: grab; animation: surgir .6s; } .tres #corpo { cursor: grab; }
+.tres #cena { cursor: grab; animation: surgir .6s; } .tres #corpo { cursor: grab; } .tres #marca button:hover small { text-decoration: underline .13em var(--tinta); text-underline-offset: .3em; }
 
 /* ---------- o papel */
-#papel { overflow: hidden; color: var(--carimbo); font: 400 var(--t, 12.5px)/1.5 var(--fita); --t: 12.5px; }
+#papel { clip-path: inset(-100vmax 0 0); color: var(--carimbo); font: 400 var(--t, 12.5px)/1.5 var(--fita); --t: 12.5px; }
 #folha { display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding: 8px 0 6px; scrollbar-width: thin; scrollbar-color: #2a2f5544 #0000; outline: 0; }
-#folha > * { flex: none; } #folha > :first-child, #linhas:empty + * { margin-top: auto; } #linhas:empty { display: none; }
+#folha > * { flex: none; } #linhas { margin-top: auto; }
 #linhas li { display: grid; grid-template-columns: 2.4em auto minmax(0, 1fr) auto 1.9em; align-items: baseline; padding-left: 14px; min-height: 26px; }
 #linhas li:hover { background: #2a2f550d; }
 #linhas input { width: 100%; min-width: 0; height: 26px; border-radius: 3px; text-overflow: ellipsis; } #linhas input:focus { background: #fff; outline: 2px solid var(--carimbo); }
@@ -54,8 +56,12 @@ noscript p { position: absolute; inset: 40% 24px auto; max-width: 26em; margin: 
 #linhas .r { padding-left: 1.4em; font-weight: 700; text-align: right; max-width: 15em; overflow-wrap: anywhere; line-height: 26px; } #linhas .r.erro { font-size: .84em; line-height: 1.3; padding: 4px 0 4px 1.4em; font-weight: 500; } #linhas .r:is(.erro, .devo) { color: #a3210f; }
 #linhas .x { color: #0000; line-height: 26px; } #linhas li:is(:hover, :focus-within) .x, #linhas .x:focus-visible { color: #4b5078; }
 #papel :focus-visible { outline: 2px solid var(--carimbo); outline-offset: -1px; } #papel #folha { outline: 0; }
-#vazia { padding: 0 16px; } #vazia p + p { margin-top: 5px; } #exemplos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-#exemplos button { min-height: 28px; font-weight: 700; text-decoration: underline; text-decoration-color: #2a2f5555; text-underline-offset: .28em; } #exemplos button:hover, #cola button:hover span { text-decoration-color: currentColor; }
+/* a história: fechada, só o comecinho fica para fora, e o papel inteiro é o botão que a abre */
+#folha article { padding: 6px 18px 12px; outline: 0; font-size: 1.12em; line-height: 1.55; } #folha h2 { font-size: 1.15em; font-weight: 700; } #folha article p { margin-top: .75em; } #folha article p:last-child { font-weight: 700; text-align: right; } article span { white-space: nowrap; }
+[data-historia]:not([data-aberta]) { & #puxar { display: block; } & #folha { overflow: hidden; mask: none; } & #folha h2 { text-decoration: underline; text-decoration-color: #2a2f5577; text-underline-offset: .28em; } & #folha:has(+ #puxar:hover) h2 { text-decoration-color: currentColor; text-decoration-thickness: 2px; } }
+html:not([data-aberta]) [data-faz=fechar], [data-historia][data-aberta] #acoes > [data-faz]:not([data-faz=fechar]) { display: none; } :is([data-historia][data-aberta], [data-subindo]) :is(footer, #comandos) { visibility: hidden; } /* a máquina aberta passa por cima do rodapé, que só volta depois que ela sobe */
+ .relato { color: inherit; text-align: left; font-weight: 600; text-decoration: underline; text-decoration-color: #23282a66; text-underline-offset: .25em; } .relato:hover { text-decoration-color: currentColor; }
+#cola button:hover span { text-decoration-color: currentColor; }
 #puxar { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* ---------- em volta, sobre a mesa */
@@ -64,10 +70,12 @@ noscript p { position: absolute; inset: 40% 24px auto; max-width: 26em; margin: 
 :is([data-mexendo], [data-lado=virando]) #acoes { visibility: hidden; } .tres #verso { animation: surgir .25s; }
 #aviso { text-align: right; line-height: 1.3; color: #ffe2a8; } #aviso:empty { display: none; }
 #rasgadas { position: relative; text-align: right; } #rasgadas ul { position: absolute; z-index: 3; right: 0; top: 100%; width: max-content; max-height: 40svh; overflow: auto; padding: 6px 14px; border-radius: 4px; background: var(--papel); color: var(--carimbo); box-shadow: 0 8px 24px #0006; }
-#virar { position: absolute; left: 20px; bottom: 6px; display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 8px; font-weight: 600; } #virar svg, .tecla svg { flex: none; } #virar svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#comandos { position: absolute; left: 20px; bottom: 6px; display: flex; gap: 18px; pointer-events: none; } #comandos button { pointer-events: auto; }
+#porque { min-height: 48px; font-weight: 600; text-decoration: underline; text-decoration-color: #fff8; text-underline-offset: .25em; } #porque:hover { text-decoration-color: #fff; } :is([data-versao=definitiva], [data-lado=verso]) #porque { display: none; }
+#virar { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 8px; font-weight: 600; } #virar svg, .tecla svg { flex: none; } #virar svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 footer { position: absolute; right: 24px; bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; font-size: 15px; } footer a, footer button { display: inline-block; padding: 12px 0; color: #fff; text-decoration: none; } footer span a { text-decoration: underline; text-decoration-color: #fff8; text-underline-offset: .25em; } footer button { min-height: 48px; }
 @media (max-width: 1080px) and (min-width: 700px) { footer span { display: none; } }
-@media (max-height: 499px) { #virar, footer { bottom: auto; top: 0; font-size: 14px; } #acoes, footer span { display: none; } footer { gap: 18px; right: 16px; } }
+@media (max-height: 499px) { #comandos, footer { bottom: auto; top: 0; font-size: 14px; } #acoes, footer span { display: none; } [data-historia][data-aberta] #acoes { display: grid; } [data-historia] #folha, #folha article { padding-top: 0; } #folha h2 { line-height: 1.2; } footer { gap: 18px; right: 16px; } }
 
 /* ---------- o verso */
 #verso { color: #23282a; font-size: 15px; line-height: 1.4; } #etiqueta, #porao { height: 100%; padding: 20px 24px; }
@@ -79,18 +87,30 @@ footer { position: absolute; right: 24px; bottom: 6px; display: flex; flex-wrap:
 #verso :focus-visible { outline-color: #0b1c1e; outline-offset: -2px; }
 body[data-versao=definitiva] #porao, body:not([data-versao=definitiva]) #etiqueta { display: none; }
 
+/* ---------- a história: um pedaço da fita, rasgado em cima e embaixo, pousado sobre a máquina */
+#nota { width: 100%; height: 100%; max-width: none; max-height: none; padding: 24px 20px; border: 0; background: none; color: #fff; overflow: hidden auto; } #nota[open] { display: flex; flex-direction: column; align-items: center; gap: 22px; } #nota > * { flex: none; } #nota > :first-child { margin-top: auto; } #nota > :last-child { margin-bottom: auto; } html:has(#nota[open]) { overflow: hidden; }
+#nota::backdrop { background: radial-gradient(80% 90% at 46% 40%, #0b1c1e80, #0b1c1ed9); }
+#nota > div { width: min(100%, 556px); rotate: -1deg; filter: drop-shadow(1px 2px 1px #0b1c1e66) drop-shadow(12px 22px 22px #0b1c1ea6); }
+#nota article { padding: 52px 48px 48px; outline: 0; color: var(--carimbo); font: 450 17px/1.76 var(--fita); background: linear-gradient(97deg, #0000 55%, #0b1c1e12), linear-gradient(#dcd9ce, #f1efe7 5px, #fdfcf8 26px, #f7f5ee 45%, var(--papel) 72%, #e4e1d6 calc(100% - 12px), #cfccc0); mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 10px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 10px 51% repeat-x; }
+#nota h2 { font-size: 1.28em; line-height: 1.3; font-weight: 700; } #nota p { margin-top: 1.1em; } #nota p:last-child { margin-top: 1.8em; font-weight: 700; font-size: .94em; text-align: right; }
+#nota button { min-height: 46px; padding: 0 26px; border: 1.5px solid #fffa; border-radius: 8px; background: #1c3234; box-shadow: 0 0 24px 14px #0b1c1ed9; font-weight: 600; } #nota button:hover { border-color: #fff; background: #26444a; }
+#nota[open] > div { animation: pousar .5s cubic-bezier(.2, .8, .25, 1); } #nota[open]::backdrop, #nota[open] button { animation: surgir .4s; } @keyframes pousar { from { opacity: 0; transform: translateY(-40px) rotate(-1.6deg) scale(1.04); } }
+@media (max-height: 499px) { #nota { padding: 14px 20px; } #nota[open] { gap: 10px; } #nota > div { width: min(100%, 700px); } #nota article { padding: 30px 40px 26px; font-size: 14.5px; line-height: 1.6; } #nota p { margin-top: .7em; } #nota p:last-child { margin-top: 1.2em; } }
+
 /* ---------- na mão */
 [data-mao] {
   & #papel { --t: 11.5px; } & #puxar { display: block; } &[data-aberta] #puxar { display: none; }
-  & #folha { overflow: hidden; mask: linear-gradient(#0000 4px, #000 20px); } & #vazia > :not(:first-child) { display: none; } & #vazia { padding: 0 10px; line-height: 1.4; }
+  & #folha { overflow: hidden; mask: linear-gradient(#0000 4px, #000 20px); } &[data-historia] #folha { padding-top: 2px; } & #folha article { padding: 0 11px 8px; font-size: 1.06em; line-height: 1.48; } & #folha article p { margin-top: .6em; }
   & #linhas li { grid-template-columns: minmax(0, 1fr) auto; padding: 0 10px; min-height: 22px; } & #linhas :is(.n, .nome, .x) { display: none; } & #linhas :is(.r, .conta) { line-height: 22px; height: 22px; } & #linhas .r { padding-left: 1em; height: auto; }
-  & #acoes { display: none; } & #virar { left: 6px; top: 6px; bottom: auto; padding: 0; } & #virar svg { width: 44px; padding: 10px; } & #virar span { font-size: 14px; }
+  & #acoes { display: none; } & #comandos { inset: 6px 16px auto 6px; justify-content: space-between; font-size: 14px; } & #virar { padding: 0; } & #virar svg { width: 44px; padding: 10px; } & #virar span { font-size: 14px; }
   & body[data-versao=definitiva] #virar span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   & footer { position: static; justify-content: center; text-align: center; padding: 26px 16px 22px; } &.tres footer { background: radial-gradient(56% 44px at 50% 0, #031d1f, #0000); }
   & #verso { font-size: 17px; } & #codigo, & #variaveis { font-size: 15px; } & #cola { grid-template-columns: 1fr; }
+  & #nota { gap: 18px; } & #nota > div { rotate: -.6deg; } & #nota article { padding: 42px 24px 38px; font-size: clamp(13px, 3.72vw, 14.5px); line-height: 1.7; } & #marca button::after { bottom: -16px; } & [data-versao=definitiva] #marca small { font-size: 1em; } & #nota::backdrop { background: #0b1c1e99; }
+  @media (max-height: 640px) { & #nota { padding: 14px 20px; gap: 12px; } & #nota article { padding: 32px 24px 28px; line-height: 1.6; } & #nota p { margin-top: .95em; } & #nota p:last-child { margin-top: 1.5em; } }
 }
 [data-mao][data-aberta] {
-  & #folha { overflow-y: auto; mask: none; } & #vazia > * { display: block !important; } & #exemplos { display: grid !important; grid-template-columns: 1fr; } & #exemplos button { min-height: 44px; }
+  & #folha { overflow-y: auto; mask: none; }
   & #linhas li { grid-template-columns: 1.8em minmax(0, 1fr) auto 32px; padding: 0 0 0 10px; align-items: center; } & #linhas :is(.n, .nome, .x) { display: block; }
   & #linhas .n { grid-row: 1 / 3; } & #linhas .nome { grid-area: 1 / 2; } & #linhas .nome::placeholder { color: #454a70; } & #linhas .conta { grid-area: 2 / 2 / 3 / 4; height: 40px; text-align: left; font-size: 16px; } & #linhas .r { grid-area: 1 / 3; min-height: 34px; max-width: 13em; font-size: 14px; line-height: 1.2; align-self: end; } & #linhas .x { grid-area: 1 / 4 / 3 / 5; height: 64px; font-size: 20px; color: #4b5078; } & #linhas .nome { width: 100%; height: 34px; max-width: none; }
   & #virar { display: none; }
@@ -103,8 +123,9 @@ html { background: #1a3d40; } :is(.css, .espera) body { background: radial-gradi
 :is(.css, .espera) {
   & #cena { display: none; } & #papel { z-index: 0; background: linear-gradient(#0000 82%, #0002), var(--papel); box-shadow: 0 0 22px #0003; transition: height .3s, transform .3s; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 12px 100%; }
   & #corpo { z-index: 1; border-radius: calc(var(--k) * var(--r)); background: linear-gradient(165deg, #ebe9e4, var(--casca) 45%, #cdcbc4); box-shadow: inset 0 1.5px 1px #fff, inset 0 -2px 2px #0002, 0 2px 0 #9a9891, 0 5px 0 var(--fundo), 0 7px 0 #15181a, 0 34px 50px -8px #0b1c1ecc, 0 8px 18px #0b1c1e88; transition: background-color .3s; }
-  & #teclas { z-index: 2; } & #verso { z-index: 2; border-radius: 10px; background: #dcddd8; box-shadow: 0 0 0 calc(var(--k) * 6) var(--fundo), 0 40px 60px #0b1c1ecc; }
+  & #acoes { z-index: 3; } & #teclas { z-index: 2; } & #verso { z-index: 2; border-radius: 10px; background: #dcddd8; box-shadow: 0 0 0 calc(var(--k) * 6) var(--fundo), 0 40px 60px #0b1c1ecc; }
   & #vidro { background: #101213; box-shadow: inset 0 2px 4px #000, 0 1px 0 #fffb; } & #vidro::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(112deg, #fff2 0 27%, #fff0 27.3%); }
+  &[data-mao] [data-versao=definitiva] #marca { color: #e4e7e6; } &[data-mao][data-historia] #folha { padding-top: 8px; }
   & #visor { border-radius: 3px; } & #solar { z-index: 1; border-radius: 4px; background: repeating-linear-gradient(90deg, #17100f 0 calc(25% - 1px), #5d554d 0 25%); box-shadow: inset 0 1px 4px #000; }
   & #chave::before, & #chave::after { content: ""; position: absolute; bottom: calc(var(--k) * 1); height: calc(var(--k) * var(--h)); border-radius: calc(var(--k) * 2.2); pointer-events: none; }
   & #chave::before { inset-inline: 0; background: #17191a; box-shadow: inset 0 2px 4px #000, 0 1px 0 #fff9; } & #chave::after { z-index: 1; width: 21%; left: calc(2% + 25% * var(--pos, 3)); transform: scaleY(.82); transition: left .25s cubic-bezier(.3, 1.3, .5, 1); background: repeating-linear-gradient(90deg, #0000 0 5px, #0003 5px 6px) 50% 50% / 23px 50% no-repeat, linear-gradient(#fffefb, #dcdad5); box-shadow: 0 2px 4px #0009; }
@@ -125,4 +146,4 @@ html { background: #1a3d40; } :is(.css, .espera) body { background: radial-gradi
   & .tecla { --f: 8; } & .tecla > span { font-family: Arial, sans-serif; } & .tecla[data-id=off] { --f: 4.7; } & .amarela { --f: 4.4; color: #dfe2e3; } & .amarela i { font-weight: 400; transform: translateY(calc(var(--k) * -6.6)); } & .tecla[data-id=on] { --f: 4; } & .turquesa { color: #f4ffff; } & .preta > span, & .turquesa > span, & .amarela > span { outline: calc(var(--k) * .8) solid #0b0c0d; }
 }
 @media (pointer: coarse) { #acoes button, #rasgadas summary { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }

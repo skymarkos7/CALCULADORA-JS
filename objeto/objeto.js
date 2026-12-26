@@ -89,7 +89,7 @@ export class Objeto {
   // ------------------------------------------------------------ montar
   /** Coloca a planta na tela de uma vez. medidas: { w, h, topo, base, lado } em pixels do CSS. */
   arrumar(p, medidas) {
-    this.#acoes.delete('troca');
+    this.#acoes.delete('troca'); this.#acoes.delete('mover'); this.#chegou();
     this.#medidas = medidas; this.#tamanho();
     const mesma = this.#planta === p;
     if (!mesma) {
@@ -146,13 +146,16 @@ export class Objeto {
   }
 
   /** A mesma máquina em outro lugar da tela: no celular ela escorrega para baixo quando a fita abre. */
+  #chegou = () => {}; // quem espera a máquina parar. Se outro movimento toma o lugar deste, a espera acaba ali
   mover(medidas) {
+    this.#chegou();
     const de = { ...this.#pose };
     this.#medidas = medidas; this.#tamanho();
     const para = this.#enquadrar(this.#planta), fim = () => { this.#pose = para; this.#papelMax(); this.#posicionar(); this.#ajustarLuz(); this.sujar(true, true); this.aoMover(); };
     if (this.parada) { fim(); return Promise.resolve(); }
     let t = 0;
     return new Promise((pronto) => {
+      this.#chegou = pronto;
       this.#acoes.set('mover', (dt) => { t = Math.min(1, t + dt / 0.42); this.#pose = mistura(de, para, suave(t)); this.#posicionar(); this.sujar(true); this.aoMover(); if (t < 1) return true; fim(); pronto(); return false; });
       this.pedir();
     });

@@ -28,12 +28,12 @@ function deitada(teclas) {
 // De baixo (152 mm) a alto (184 mm): tela curta aperta as teclas de número até 44 px, tela comprida dá folga ao polegar.
 function emPe(teclas, altura) {
   const t = Math.min(1, Math.max(0, (altura - 152) / 32)), topo = 8.6, cristal = entre(20, 26, t), vidro = 7.8 + cristal + 2.8;
-  const f = entre(11.7, 12.2, t), d = entre(11.9, 16.8, t), base = topo + vidro, y0 = base + 12.2 + entre(3, 4, t) + (f - 2.3) / 2, y1 = y0 + 3 * f + (f - 2.3) / 2 + entre(3, 4, t) + (d - 2.4) / 2;
+  const f = entre(11.7, 12.2, t), d = entre(11.9, 16.8, t), base = topo + vidro, y0 = base + 12.2 + entre(3, 4, t) + (f - 2.3) / 2, y1 = y0 + 3 * f + (f - 2.3) / 2 + entre(3, 4, t) + (d - 2.4) / 2, A = y1 + 3 * d + (d - 2.4) / 2 + entre(5.2, 7, t);
   return {
-    L: 92, A: y1 + 3 * d + (d - 2.4) / 2 + entre(5.2, 7, t), raio: 9, esp: 15, papel: 64,
+    L: 92, A, raio: 9, esp: 15, papel: 64,
     fenda: peca(52.2, 4.6, 68, 2, 1), vidro: peca(46, topo + vidro / 2, 78.6, vidro, 2.8), lcd: peca(46, topo + 7.8 + cristal / 2, 73, cristal),
     solar: peca(26.8, topo + 4.1, 34, 4.6, 0.8), marca: { x: 82.2, y: topo + 5.3, corpo: 3.4, linhas: 1 },
-    chave: peca(46, base + 8.8, 78.6, 6.8, 2.2), rotulo: base + 4, etiqueta: peca(46, 86, 78, 120, 3),
+    chave: peca(46, base + 8.8, 78.6, 6.8, 2.2), rotulo: base + 4, etiqueta: peca(46, A / 2, 78, 120, 3),
     teclas: teclas.map((k) => {
       const x = 13.6 + 16.2 * k.col;
       if (k.lin > 3) return { ...k, ...peca(x, y1 + d * (k.lin - 4) + (d / 2) * larga(k), 13.8, d - 2.4 + d * larga(k), 3) };

@@ -20,20 +20,21 @@ const aparelho = new Aparelho({ armazem: caixa }), maquina = aparelho.maquina;
 globalThis.aparelho = aparelho; // para brincar pelo console
 
 let p = null, objeto = null, k = 5; // a planta em uso, o objeto 3D (se houver) e quantos pixels vale um milímetro
-let virada = false, aberta = false, ocupada = false;
+let virada = false, aberta = false, contando = false, ocupada = false;
 
 // ------------------------------------------------------------ onde fica cada coisa
 const plantas = new Map();
 function medir() {
-  const w = palco.clientWidth, h = palco.clientHeight, v = aparelho.versao, mao = w < 700 && w < h * 1.15, nova = v === 'definitiva', baixa = h < 500;
+  const w = palco.clientWidth, v = aparelho.versao, mao = w < 700 && w < palco.clientHeight * 1.15 && w < innerHeight * 1.5; // a janela também conta: na mão o palco tem altura mínima, e deitar o aparelho não mudaria nada
+  html.toggleAttribute('data-mao', mao);
+  const h = palco.clientHeight, nova = v === 'definitiva', baixa = h < 500;
   const altura = mao && nova ? Math.round(limita((h - 122) / ((w - 14) / 92), 152, 184)) : 0, nome = `${v} ${mao} ${altura}`;
   if (!plantas.has(nome)) plantas.set(nome, planta(v, { deitada: !mao, altura }));
   p = plantas.get(nome);
-  html.toggleAttribute('data-mao', mao);
   const m = { w, h, lado: mao ? 7 : Math.max(16, w * 0.03) };
   if (nova) Object.assign(m, mao ? { base: 10, topo: Math.max(30, h - 10 - p.A * ((w - 14) / p.L)) } : { base: baixa ? 10 : 60 + Math.max(0, h * 0.735 - 60 - (w - 2 * m.lado) * 0.6) * 0.45, topo: baixa ? 34 : h * 0.265 }); // tela em pé: sobra altura, então a máquina sobe um pouco
   else Object.assign(m, mao ? { base: 16, topo: 62, lado: 14 } : { base: baixa ? 12 : 64, topo: baixa ? 12 : 40, lado: w * 0.06 });
-  if (mao && nova && aberta) m.desce = limita(altoDaFita() + 84 - m.topo, h * 0.2, h * 0.52); // desce só o que a fita pede
+  if (nova && aberta && (mao || lendo())) m.desce = limita(altoDaFita() + (mao ? 84 : 104) - m.topo, mao ? h * 0.2 : 0, h * (lendo() ? 0.6 : 0.52)); // desce só o que a fita pede
   return m;
 }
 /** Sem 3D, os mesmos planos em CSS simples: a máquina vista de cima. */
@@ -64,11 +65,33 @@ function assentar() {
 }
 /** Mede a tela de novo e arruma tudo no lugar, sem animação. */
 function arrumar() {
-  const antes = p;
-  medidas = medir();
-  if (p !== antes) montar();
-  objeto?.arrumar(p, medidas);
-  assentar(); esticar(); redesenhar();
+  const poe = () => { const antes = p; medidas = medir(); if (p !== antes) montar(); objeto?.arrumar(p, medidas); assentar(); };
+  poe();
+  if (aberta) poe(); // a máquina desce o que o texto pede, e a altura dele só se sabe na escala nova
+  esticar(); redesenhar();
+}
+
+// ------------------------------------------------------------ a história de por que ela existe
+// Sem conta nenhuma, é ela que está no papel, só o comecinho para fora. As versões antigas não têm papel: lá, um pedaço dele pousa por cima.
+const historia = $('#historia'), nota = $('#nota'), lendo = () => contando || !maquina.fita.linhas.length;
+let volta = null; // quem abriu pelo teclado recebe o foco de volta. Pelo mouse, ninguém: senão o Enter da conta seguinte abriria de novo
+const lembrar = () => { const e = document.activeElement; volta = e?.matches(':focus-visible') ? (virada && p.papel ? botaoVirar : e) : null; };
+const comeco = () => { const e = historia.children[1]; return e.offsetTop + e.offsetHeight - parseFloat(getComputedStyle(e).lineHeight) * 0.6; }; // até o primeiro parágrafo, com a última linha ainda entrando na fenda
+async function contar() {
+  lembrar();
+  if (!p.papel) { nota.firstElementChild.append(historia); historia.hidden = false; nota.showModal(); return historia.focus({ preventScroll: true }); }
+  if (virada) await virar();
+  return abrir(!(aberta && lendo()), true);
+}
+for (const b of document.querySelectorAll('#porque, .relato')) b.onclick = contar;
+nota.onclick = (e) => { if (!e.target.closest('article')) nota.close(); }; // o botão, ou qualquer lugar fora do papel
+nota.onclose = () => { folha.append(historia); if (!volta) document.activeElement?.blur(); };
+/** Escolhe o que está no papel, a fita ou a história, e diz se mudou. */
+function folhear() {
+  const le = lendo(), mudou = historia.hidden === le;
+  historia.hidden = !le; $('#linhas').hidden = le; html.toggleAttribute('data-historia', le);
+  puxar.ariaLabel = le ? 'Ler por que ela existe' : 'Abrir a fita';
+  return mudou;
 }
 
 // ------------------------------------------------------------ montar os botões
@@ -88,7 +111,9 @@ function montar() {
   $('#marca').hidden = !marca;
   if (marca) {
     const { x, y, corpo: t, linhas } = marca, e = $('#marca'), realista = p.versao === 'realista';
-    e.replaceChildren(realista ? 'Realista' : 'Calculadora', linhas === 2 ? cria('br') : ' ', cria('small', { textContent: realista ? 'v2.0, 2023' : 'desde 2017' }));
+    const nome = [realista ? 'Realista' : 'Calculadora', linhas === 2 ? cria('br') : ' ', cria('small', { textContent: realista ? 'v2.0, 2023' : 'desde 2017' })];
+    e.ariaHidden = realista;
+    e.replaceChildren(...(realista ? nome : [cria('button', { type: 'button', title: 'Por que ela existe', ariaHasPopup: 'dialog', onclick: contar }, ...nome)])); // na definitiva, a data abre a história
     e.style.cssText = `top: calc(var(--k) * ${y - t * 0.95}); font-size: calc(var(--k) * ${t}); ${linhas === 2 && !realista ? `left: calc(var(--k) * ${x})` : `right: calc(var(--k) * ${p.L - x}); text-align: right`}`;
   }
   botoes.clear();
@@ -127,7 +152,7 @@ aparelho.aoApertar(({ id }) => {
 });
 const escrevendo = (e) => e.target.closest?.('#papel input');
 addEventListener('keydown', (e) => {
-  if (escrevendo(e) || e.key === 'Tab' || (/^(Enter| )$/.test(e.key) && e.target.closest('button, a, summary')) || (/^(Arrow|Home|End)/.test(e.key) && e.target.closest('#codigo, #chave'))) return;
+  if (nota.open || escrevendo(e) || e.key === 'Tab' || (/^(Enter| )$/.test(e.key) && e.target.closest('button, a, summary')) || (/^(Arrow|Home|End|Page)/.test(e.key) && (e.target === folha || e.target.closest('#codigo, #chave')))) return;
   if (e.key === 'Escape' && (virada || aberta)) { if (virada) virar(); else abrir(false); return e.preventDefault(); }
   ultimaFisica = e.code || e.key;
   if (aparelho.teclado(e)) e.preventDefault();
@@ -135,7 +160,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { const c = e.code || e.key, id = seguras.get(c); seguras.delete(c); if (id) soltar(id); });
 addEventListener('blur', () => { const ids = [...dedos.values(), ...seguras.values()]; dedos.clear(); seguras.clear(); ids.forEach(soltar); });
-addEventListener('paste', (e) => { if (escrevendo(e) || aparelho.antiga) return; e.preventDefault(); maquina.escrever(e.clipboardData.getData('text')); });
+addEventListener('paste', (e) => { if (nota.open || escrevendo(e) || aparelho.antiga) return; e.preventDefault(); maquina.escrever(e.clipboardData.getData('text')); });
 addEventListener('copy', (e) => { if (escrevendo(e) || String(getSelection())) return; e.preventDefault(); e.clipboardData.setData('text', aparelho.visor.copia); });
 // teclado de celular não manda keydown que preste: lê o que caiu no campo e esvazia
 const entrada = $('#entrada'), engole = () => { if (entrada.value && !aparelho.antiga) maquina.escrever(entrada.value); entrada.value = ''; };
@@ -202,10 +227,11 @@ function desenharFita() {
     li.r.classList.toggle('devo', v.ok && /^[−-]/.test(d.texto)); // negativo sai em vermelho, como nas de escritório
   }
   if (nova || $('#linhas').children.length !== linhas.length) $('#linhas').replaceChildren(...linhas.map((l) => itens.get(l.id)));
-  $('#vazia').hidden = linhas.length > 0;
+  if (nova) contando = false; // fez conta: o papel volta para ela
+  if (folhear() && aberta) { volta = null; queueMicrotask(() => abrir(false)); }
   esticar();
   if (nova) folha.scrollTop = folha.scrollHeight;
-  for (const b of acoes.querySelectorAll('[data-faz]')) b.hidden = b.dataset.faz === 'fechar' ? !aberta : !linhas.length && b.dataset.faz !== 'resultado';
+  for (const b of acoes.querySelectorAll('[data-faz=fita], [data-faz=link], [data-faz=rasgar]')) b.hidden = !linhas.length;
   const h = maquina.historico;
   $('#rasgadas').hidden = !h.length;
   $('#rasgadas summary').textContent = h.length === 1 ? '1 fita rasgada' : `${h.length} fitas rasgadas`;
@@ -213,19 +239,20 @@ function desenharFita() {
     textContent: `${new Date(f.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, ${f.fita.linhas.length === 1 ? '1 linha' : `${f.fita.linhas.length} linhas`}` }))));
 }
 /** Solta papel suficiente para o que está escrito (ou tudo que cabe na tela). */
-let saiu = 0; // quantos pixels de texto já passaram pela fenda
-function esticar() {
+let saiu = 0, teto = 0; // quantos pixels de texto já passaram pela fenda, e quantos cabem com a máquina no lugar dela
+function esticar(recolhe = false) {
   if (!planos?.papel || ocupada || aparelho.antiga) return;
   const { k: q, max } = planos.papel, antes = saiu;
-  saiu = virada ? 0 : altoDaFita(); papelMm = Math.min(max, saiu / q);
+  if (!aberta) teto = max * q;
+  saiu = virada ? 0 : lendo() && (recolhe || !aberta) ? Math.min(comeco(), teto) : altoDaFita(); papelMm = Math.min(max, saiu / q);
   objeto?.fita(papelMm);
   assentar();
-  const subiu = Math.min(saiu - antes, max * q); // o texto sobe grudado no papel, aos trancos, como o papel sobe
-  if (objeto && !objeto.parada && subiu > 8 && !papel.contains(document.activeElement)) folha.animate([{ transform: `translateY(${subiu}px)` }, { transform: 'none' }], { duration: 380, easing: 'steps(9, end)' });
+  const andou = saiu > antes ? Math.min(saiu - antes, max * q) : saiu - Math.min(antes, max * q), alto = lendo() ? { height: `${Math.max(antes, saiu)}px` } : {}; // o texto anda grudado no papel, aos trancos, como o papel anda. Na fita a altura fica quieta: sem ela não há o que rolar, e a conta nova some
+  if (objeto && !objeto.parada && (andou > 8 || (andou < -8 && lendo())) && !$('#linhas').contains(document.activeElement)) folha.animate([{ transform: `translateY(${andou}px)`, ...alto }, { transform: 'none', ...alto }], { duration: 380, easing: `steps(9, ${andou > 0 ? 'end' : 'start'})` }); // na dúvida, o texto fica abaixo da borda, nunca acima
 }
-const EXEMPLOS = ['10 pol em cm', 'hoje + 45 dias', '1200 em 10x a 2%', 'x² − 3'], COLA = { 'Acréscimo': '1200 + 35%', 'Parcelas com juros': '1200 em 10x a 2%', 'Conversão': '10 pol em cm', 'Datas': 'hoje + 45 dias', 'Potência exata': '2^200', 'Gráfico': 'x² − 3' };
+const COLA = { 'Acréscimo': '1200 + 35%', 'Parcelas com juros': '1200 em 10x a 2%', 'Conversão': '10 pol em cm', 'Datas': 'hoje + 45 dias', 'Potência exata': '2^200', 'Gráfico': 'x² − 3' };
 const mostra = (t, titulo) => cria('li', {}, Object.assign(cria('button', { type: 'button' }, ...(titulo ? [cria('small', { textContent: titulo })] : []), cria('span', { textContent: t })), { onclick: async () => { if (virada) await virar(); maquina.apertar('on'); maquina.apertar('ac'); maquina.escrever(t); if (!t.includes('x²')) maquina.apertar('='); anunciar(); } }));
-$('#exemplos').append(...EXEMPLOS.map((t) => mostra(t))); $('#cola').append(...Object.entries(COLA).map(([titulo, t]) => mostra(t, titulo)));
+$('#cola').append(...Object.entries(COLA).map(([titulo, t]) => mostra(t, titulo)));
 acoes.addEventListener('click', async (e) => {
   const faz = e.target.dataset.faz;
   if (!faz) return;
@@ -235,17 +262,27 @@ acoes.addEventListener('click', async (e) => {
   try { await navigator.clipboard.writeText(texto); aviso('Copiado.'); } catch { aviso('O navegador não deixou copiar.'); }
   setTimeout(aviso, 2500, '');
 });
-/** No celular a fita fica espiando em cima; aberta, a máquina desce e o papel toma a tela. */
-async function abrir(sim) {
-  if (ocupada || aberta === sim) return;
-  aberta = sim; html.toggleAttribute('data-aberta', sim); puxar.setAttribute('aria-expanded', sim);
+/** A fita fica espiando em cima. Aberta, a máquina desce e o papel toma a tela: no celular, com as contas; em qualquer tela, com a história. */
+let indo = null; // a abertura, ou o fechamento, em andamento
+const abrir = (sim, conta = false) => (sim || aberta ? (indo = levar(sim, conta)) : indo);
+const recolher = async () => { do await abrir(false); while (aberta && !ocupada); }; // mesmo que alguém puxe o papel de novo no meio
+async function levar(sim, conta) {
+  if (ocupada) return;
+  const recolhe = !sim && !historia.hidden;
+  if (recolhe) { folha.scrollTop = 0; esticar(true); }
+  aberta = sim; html.toggleAttribute('data-aberta', sim); html.toggleAttribute('data-subindo', recolhe); puxar.setAttribute('aria-expanded', sim);
+  if (recolhe && objeto && !objeto.parada) { await espera(380); if (aberta) return; } // a história entra de volta na fenda, e só então a máquina sobe
+  contando = sim && conta; folhear();
   medidas = medir();
   if (objeto) await objeto.mover(medidas);
+  if (aberta !== sim) return; // outro toque passou na frente
+  html.removeAttribute('data-subindo');
   assentar(); desenharFita();
-  folha.scrollTop = folha.scrollHeight;
-  if (sim) folha.focus({ preventScroll: true }); else puxar.focus({ preventScroll: true });
+  folha.scrollTop = lendo() ? 0 : folha.scrollHeight;
+  const foco = sim ? folha : html.hasAttribute('data-mao') ? puxar : volta;
+  if (foco) foco.focus({ preventScroll: true }); else document.activeElement?.blur();
 }
-puxar.onclick = () => abrir(true);
+puxar.onclick = () => { lembrar(); abrir(true); };
 
 // ------------------------------------------------------------ verso: o código antigo, com a função da última tecla acesa
 let codigoDe = null;
@@ -266,7 +303,8 @@ function desenharVerso() {
 }
 async function virar() {
   if (ocupada) return;
-  if (aberta) await abrir(false);
+  await recolher();
+  if (ocupada) return;
   virada = !virada;
   botaoVirar.setAttribute('aria-pressed', virada);
   const frente = [corpo, teclas];
@@ -290,8 +328,8 @@ addEventListener('pointermove', (e) => {
 let pedida = 'definitiva';
 async function trocar(id) {
   pedida = id;
+  await recolher();
   if (ocupada) return;
-  if (aberta) await abrir(false);
   while (pedida !== aparelho.versao) {
     const vai = pedida, ficou = aparelho.versao;
     marcar(vai); som.tocar();

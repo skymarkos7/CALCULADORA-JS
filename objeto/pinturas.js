@@ -69,8 +69,8 @@ export function serigrafia(p) {
   if (p.marca) {
     const { x, y, corpo, linhas } = p.marca;
     if (p.versao === 'realista') { texto(ctx, 'Realista', corpo, x, y, { lado: 'right' }); texto(ctx, 'v2.0, 2023', corpo * 0.72, x, y + corpo * 0.95, { lado: 'right', peso: 500 }); }
-    else if (linhas === 2) { texto(ctx, 'Calculadora', corpo, x, y, { lado: 'left' }); texto(ctx, 'desde 2017', corpo * 0.74, x, y + corpo * 0.98, { lado: 'left', peso: 500 }); }
-    else { const w = texto(ctx, 'desde 2017', corpo, x, y, { lado: 'right', peso: 500 }); texto(ctx, 'Calculadora', corpo, x - w - corpo * 0.3, y, { lado: 'right' }); }
+    else if (linhas === 2) { texto(ctx, 'Calculadora', corpo, x, y, { lado: 'left' }); const w = texto(ctx, 'desde 2017', corpo * 0.74, x, y + corpo * 0.98, { lado: 'left', peso: 500 }); ctx.fillRect(x, y + corpo * 1.16, w, 0.3); }
+    else { const w = texto(ctx, 'desde 2017', corpo, x, y, { lado: 'right', peso: 500 }); texto(ctx, 'Calculadora', corpo, x - w - corpo * 0.3, y, { lado: 'right' }); ctx.fillRect(x - w, y + corpo * 0.2, w, 0.26); } // o traço diz que a data se toca
   }
   if (p.versao === 'realista') for (const t of p.teclas) if (t.cor === 'amarela') texto(ctx, t.rotulo, 4.4, t.x, t.y - 6, { peso: 500, fonte: ARIAL });
   return deCanvas(ctx);

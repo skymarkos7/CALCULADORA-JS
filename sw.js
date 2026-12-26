@@ -1,6 +1,6 @@
 // Abre sem internet. Na primeira visita guarda os arquivos da lista; depois responde do que guardou, na hora, e busca a
 // versão nova por trás, que passa a valer na visita seguinte. O teste confere se a lista está completa.
-const CAIXA = 'calculadora-3';
+const CAIXA = 'calculadora-4';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.json', 'tela/estilo.css', 'tela/pagina.js', 'tela/som.js',
   'motor/avaliar.js', 'motor/datas.js', 'motor/erros.js', 'motor/fita.js', 'motor/formato.js', 'motor/funcoes.js', 'motor/grafico.js', 'motor/lexico.js', 'motor/maquina.js', 'motor/numero.js', 'motor/sintaxe.js', 'motor/unidades.js',
