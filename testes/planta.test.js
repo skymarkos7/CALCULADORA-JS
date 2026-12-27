@@ -17,6 +17,15 @@ test('toda planta tem todas as teclas da versão, dentro do corpo e sem uma em c
   }
 });
 
+test('as quatro versões trazem versão e ano embaixo do nome, com folga até a chave', () => {
+  for (const v of Object.values(VERSOES)) assert.match(v.ano, /^v\d\.\d, 20\d\d$/, v.nome);
+  for (const p of todas) {
+    const ate = p.chave.y - p.chave.h / 2 - p.ano, linha = p.ano - p.rotulo;
+    assert.ok(linha >= 3 && ate >= 1.3, `${p.versao}: ${linha.toFixed(1)} mm entre as linhas e ${ate.toFixed(1)} mm até a chave`);
+    if (!p.deitada) assert.ok(p.rotulo - (p.vidro.y + p.vidro.h / 2) >= 3, `${p.versao}: o nome encosta no visor`);
+  }
+});
+
 test('no celular toda tecla tem pelo menos 44 pixels para o dedo', () => {
   for (const [w, h] of [[390, 844], [360, 640]]) for (const v of Object.keys(VERSOES)) {
     const mm = (w - 14) / 92, p = planta(v, { altura: Math.min(184, Math.max(152, (h - 122) / mm)) }), k = v === 'definitiva' ? mm : (w - 28) / p.L;

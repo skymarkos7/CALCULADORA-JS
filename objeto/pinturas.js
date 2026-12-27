@@ -65,7 +65,7 @@ export function atlas() {
 /** A serigrafia do corpo: nome, versões da chave e, na realista, os nomes das teclas de memória. */
 export function serigrafia(p) {
   const escala = Math.min(2048 / Math.max(p.L, p.A), 11), ctx = papelPreto(Math.round(p.L * escala), Math.round(p.A * escala), escala);
-  Object.values(VERSOES).forEach((v, i) => texto(ctx, v.nome, p.deitada ? 3.75 : 3.45, p.chave.x + (i - 1.5) * p.chave.passo, p.rotulo));
+  Object.values(VERSOES).forEach((v, i) => { const x = p.chave.x + (i - 1.5) * p.chave.passo; texto(ctx, v.nome, p.deitada ? 3.75 : 3.45, x, p.rotulo); texto(ctx, v.ano, p.deitada ? 3.1 : 2.95, x, p.ano, { peso: 500 }); });
   if (p.marca) {
     const { x, y, corpo, linhas } = p.marca;
     if (p.versao === 'realista') { texto(ctx, 'Realista', corpo, x, y, { lado: 'right' }); texto(ctx, 'v2.0, 2023', corpo * 0.72, x, y + corpo * 0.95, { lado: 'right', peso: 500 }); }

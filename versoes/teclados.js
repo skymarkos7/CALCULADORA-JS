@@ -49,5 +49,5 @@ export const VERSOES = Object.freeze({
     // o teclado físico dela: código da tecla → tecla da máquina (o = do teclado soma, porque fica junto do +)
     teclado: { 48: '0', 49: '1', 50: '2', 51: '3', 52: '4', 53: '5', 54: '6', 55: '7', 56: '8', 57: '9', 187: '+', 189: '-', 191: '/', 88: '*', 13: '=', 8: 'on', 27: 'on' },
     manias: ['√ e % estão no plástico, mas o código ainda não sabia fazer: a conta volta zero.', 'MRC, M− e M+ só fazem o bipe.'] },
-  definitiva: { nome: 'Definitiva', ano: 'v3.0', colunas: 5, linhas: 8, visor: 'cristal', teclas: definitiva, arquivo: null, pagina: null, manias: [] },
+  definitiva: { nome: 'Definitiva', ano: 'v3.0, 2026', colunas: 5, linhas: 8, visor: 'cristal', teclas: definitiva, arquivo: null, pagina: null, manias: [] },
 });

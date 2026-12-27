@@ -348,7 +348,7 @@ const marcar = (id) => { const i = ORDEM.indexOf(id); $('#chave').style.setPrope
 $('#chave').append(...ORDEM.map((id) => {
   const r = cria('input', { type: 'radio', name: 'versao', value: id, checked: id === 'definitiva' });
   r.onchange = () => trocar(id);
-  return cria('label', {}, r, VERSOES[id].nome);
+  return cria('label', {}, r, `${VERSOES[id].nome} `, cria('small', { textContent: VERSOES[id].ano }));
 }));
 $('#som').onclick = () => { som.ligado = !som.ligado; $('#som').textContent = som.ligado ? 'Som ligado' : 'Som desligado'; $('#som').setAttribute('aria-pressed', som.ligado); som.tocar(); };
 
@@ -389,4 +389,8 @@ async function acordar3d() {
 acordar3d();
 document.fonts.ready.then(() => { esticar(); redesenhar(); });
 const [, publicacao] = import.meta.url.match(/\/v\/(\w+)\/tela\//) ?? [];
-if ('serviceWorker' in navigator && publicacao) addEventListener('load', () => navigator.serviceWorker.register(`sw.js?${publicacao}`).catch(() => {})); // publicada, abre sem internet
+if ('serviceWorker' in navigator && (publicacao || location.protocol === 'https:')) addEventListener('load', () => { // publicada, abre sem internet
+  const sw = navigator.serviceWorker, guardar = () => sw.controller?.postMessage('guardar');
+  sw.addEventListener('controllerchange', guardar); guardar();
+  sw.register(publicacao ? `sw.js?${publicacao}` : 'sw.js').catch(() => {});
+});
