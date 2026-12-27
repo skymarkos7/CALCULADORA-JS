@@ -348,7 +348,7 @@ const marcar = (id) => { const i = ORDEM.indexOf(id); $('#chave').style.setPrope
 $('#chave').append(...ORDEM.map((id) => {
   const r = cria('input', { type: 'radio', name: 'versao', value: id, checked: id === 'definitiva' });
   r.onchange = () => trocar(id);
-  return cria('label', {}, r, VERSOES[id].nome);
+  return cria('label', {}, r, `${VERSOES[id].nome} `, cria('small', { textContent: VERSOES[id].ano }));
 }));
 $('#som').onclick = () => { som.ligado = !som.ligado; $('#som').textContent = som.ligado ? 'Som ligado' : 'Som desligado'; $('#som').setAttribute('aria-pressed', som.ligado); som.tocar(); };
 
