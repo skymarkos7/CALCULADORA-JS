@@ -1,10 +1,10 @@
 # CALCULADORA
 
 ## Versões
-[![v1.0](https://badgen.net/badge/projeto-original/v1.0/blue?)](https://calculadoras.marcos7.dev/origem/original/) 
-[![v1.1](https://badgen.net/badge/legado-otimizado/v1.1/green?icon=sourcegraph)](https://calculadoras.marcos7.dev/origem/legado-otimizado/)
-[![v2.0](https://badgen.net/badge/versão-realista/v2.0/green?)](https://calculadoras.marcos7.dev/origem/realista/)
-[![v3.0](https://badgen.net/badge/definitiva/v3.0/orange?)](https://calculadoras.marcos7.dev/)
+[![v1.0](https://badgen.net/badge/projeto-original/v1.0/blue?)](https://calculadora.marcos7.dev/origem/original/) 
+[![v1.1](https://badgen.net/badge/legado-otimizado/v1.1/green?icon=sourcegraph)](https://calculadora.marcos7.dev/origem/legado-otimizado/)
+[![v2.0](https://badgen.net/badge/versão-realista/v2.0/green?)](https://calculadora.marcos7.dev/origem/realista/)
+[![v3.0](https://badgen.net/badge/definitiva/v3.0/orange?)](https://calculadora.marcos7.dev/)
 
 As três antigas continuam funcionando dentro da nova: a chave deslizante transforma a máquina numa delas, e quem faz a conta é o código daquela época, sem uma letra mudada (pasta `origem/`).
 
