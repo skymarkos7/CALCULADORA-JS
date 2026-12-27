@@ -1,0 +1,11 @@
+{
+  "name": "calculadora-js",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Calculadora feita em JavaScript puro, desde 2017",
+  "type": "module",
+  "scripts": {
+    "teste": "node --test testes/*.test.js",
+    "test": "node --test testes/*.test.js"
+  }
+}
