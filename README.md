@@ -36,7 +36,7 @@ npm test                        # os testes, com o Node (sem instalar nada)
 docker build -t calculadora . && docker run -p 8000:80 calculadora
 ```
 
-Depois da primeira visita ela abre sem internet e pode ser instalada como aplicativo (`sw.js` e `manifest.json`).
+Depois da primeira visita ela abre sem internet e pode ser instalada como aplicativo (`sw.js` e `manifest.json`). Funciona publicada pela imagem do `Dockerfile` ou direto da branch, pelo GitHub Pages.
 
 ## Como é por dentro
 | Pasta | O que mora lá |

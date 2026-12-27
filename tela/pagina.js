@@ -389,4 +389,8 @@ async function acordar3d() {
 acordar3d();
 document.fonts.ready.then(() => { esticar(); redesenhar(); });
 const [, publicacao] = import.meta.url.match(/\/v\/(\w+)\/tela\//) ?? [];
-if ('serviceWorker' in navigator && publicacao) addEventListener('load', () => navigator.serviceWorker.register(`sw.js?${publicacao}`).catch(() => {})); // publicada, abre sem internet
+if ('serviceWorker' in navigator && (publicacao || location.protocol === 'https:')) addEventListener('load', () => { // publicada, abre sem internet
+  const sw = navigator.serviceWorker, guardar = () => sw.controller?.postMessage('guardar');
+  sw.addEventListener('controllerchange', guardar); guardar();
+  sw.register(publicacao ? `sw.js?${publicacao}` : 'sw.js').catch(() => {});
+});

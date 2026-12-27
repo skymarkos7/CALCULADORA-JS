@@ -1,5 +1,7 @@
-// Abre sem internet. Cada publicação tem a sua pasta (quem escreve PASTA é o publicar.sh), e a caixa guarda uma publicação inteira:
-// a página vem da rede e, sem rede, da caixa; os arquivos dela vêm da caixa. Página e código nunca são de dias diferentes.
+// Abre sem internet e nunca junta a página de hoje com o código de ontem. A caixa guarda uma publicação inteira, e há dois jeitos de publicar:
+// - pela imagem (Dockerfile): o publicar.sh dá uma pasta a cada publicação e escreve em PASTA. A página vem da rede; os arquivos, da caixa;
+// - direto da branch (GitHub Pages): os endereços são sempre os mesmos, e o navegador usaria por dez minutos o que já tem. Por isso, com rede,
+//   tudo é conferido no servidor. Depois da visita a caixa é trocada inteira, e ela só atende quem abriu sem rede.
 const PASTA = '';
 const CAIXA = `calculadora ${PASTA}`;
 const SOLTOS = [
@@ -15,7 +17,23 @@ const ARQUIVOS = [
 ];
 const PAGINA = new URL('./', registration.scope).href;
 const enderecos = new Set([...SOLTOS, ...ARQUIVOS.map((a) => PASTA + a)].map((a) => new URL(a, registration.scope).href));
-const guardado = (url) => caches.match(url, { cacheName: CAIXA });
+/** Sem PASTA a resposta sai sem os dez minutos de validade, senão a memória do navegador ainda junta arquivos de duas publicações. */
+const semValidade = (r) => {
+  if (PASTA || !r?.ok) return r;
+  const h = new Headers(r.headers);
+  h.delete('Content-Encoding'); h.delete('Content-Length'); h.set('Cache-Control', 'no-cache');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+};
+const guardado = async (url) => semValidade(await caches.match(url, PASTA ? { cacheName: CAIXA } : {}));
+const daqui = (nome) => (PASTA ? nome === CAIXA : /^calculadora \d+$/.test(nome));
+const semRede = new Set(); // as janelas que abriram pela caixa: nelas, página e código saem todos de lá
+
+let guardando = null;
+const guardar = () => (guardando ??= (async () => {
+  const nova = CAIXA + Date.now(), c = await caches.open(nova);
+  try { await c.addAll([...enderecos].map((u) => new Request(u, { cache: 'no-cache' }))); } catch { return caches.delete(nova); } // a rede caiu no meio: fica a de antes
+  return Promise.all((await caches.keys()).filter((k) => k !== nova).map((k) => caches.delete(k)));
+})().finally(() => { guardando = null; }));
 
 addEventListener('install', (e) => e.waitUntil((async () => {
   if (PASTA) {
@@ -26,18 +44,26 @@ addEventListener('install', (e) => e.waitUntil((async () => {
   await skipWaiting();
 })()));
 addEventListener('activate', (e) => e.waitUntil((async () => {
-  const velhas = (await caches.keys()).filter((k) => k !== CAIXA);
+  const velhas = (await caches.keys()).filter((k) => !daqui(k));
   await Promise.all(velhas.map((k) => caches.delete(k)));
-  if (!PASTA) return registration.unregister(); // servido sem o publicar.sh, não há como saber de quando é cada arquivo
   await clients.claim();
   // as caixas 3 e 4 misturavam publicações: quem está com a tela quebrada por isso volta ao normal sozinho
   if (velhas.some((k) => /^calculadora-\d$/.test(k))) for (const c of await clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
 })()));
+addEventListener('message', (e) => { if (!PASTA && e.data === 'guardar') e.waitUntil(guardar()); }); // a página pede quando acaba de abrir
 addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url); url.hash = url.search = '';
-  if (!PASTA || e.request.method !== 'GET') return;
-  if (e.request.mode === 'navigate' && (url.href === PAGINA || url.href === `${PAGINA}index.html`)) {
-    const rede = fetch(e.request), demora = new Promise((r) => { setTimeout(r, 4000); });
-    e.respondWith(Promise.race([rede, demora]).then(async (r) => (r?.ok ? r : (await guardado(PAGINA)) ?? rede), async () => (await guardado(PAGINA)) ?? rede));
-  } else if (enderecos.has(url.href)) e.respondWith(guardado(url.href).then((g) => g ?? fetch(e.request))); // as páginas antigas vão para a rede, como sempre foi
+  const { method, mode, url: pedido } = e.request, url = new URL(pedido), rede = () => fetch(pedido, { cache: 'no-cache' }).then(semValidade);
+  url.hash = url.search = '';
+  if (method !== 'GET') return;
+  if (mode === 'navigate' && (url.href === PAGINA || url.href === `${PAGINA}index.html`)) {
+    const chegando = rede(), demora = new Promise((r) => { if (e.resultingClientId) setTimeout(r, 4000); }); // sem saber qual janela é, espera a rede
+    e.respondWith(Promise.race([chegando, demora]).catch(() => null).then(async (r) => {
+      if (r?.ok) return r;
+      const g = await guardado(PAGINA);
+      if (g) semRede.add(e.resultingClientId);
+      return g ?? chegando;
+    }));
+  } else if (enderecos.has(url.href)) { // as páginas antigas vão para a rede, como sempre foi
+    e.respondWith(PASTA || semRede.has(e.clientId) ? guardado(url.href).then((g) => g ?? fetch(e.request)) : rede().catch(async (erro) => (await guardado(url.href)) ?? Promise.reject(erro)));
+  }
 });
